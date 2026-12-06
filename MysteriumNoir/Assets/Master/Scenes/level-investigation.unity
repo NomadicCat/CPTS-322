@@ -8775,12 +8775,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 77153cd5e78416346a98e5ffcf96d667, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Interogation:
-    m_Handle: 0
-  Investigation:
-    m_Handle: 0
-  Accusation:
-    m_Handle: 0
+  Interogation: level-conversation
+  Investigation: Appartments
+  Accusation: ""
   Player: {fileID: 1700184633}
   ConversationManager: {fileID: 0}
   OutOfMoves: {fileID: 0}
