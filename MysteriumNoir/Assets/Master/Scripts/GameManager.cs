@@ -32,6 +32,8 @@ public class GameManager : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        Player = GameObject.Find("Player");
+        ConversationManager = this.GetComponent<ConversationManager>();
     }
     private void Awake()
     {
@@ -54,11 +56,13 @@ public class GameManager : MonoBehaviour
     {
         currentState = GameState.Investigation;
         SceneManager.LoadScene(Investigation.name);
+        Player = GameObject.Find("Player");
     }
     public void Accuse()
     {
         currentState = GameState.Accusation;
         SceneManager.LoadScene(Accusation.name);
+
     }
     // Update is called once per frame
     void Update()
