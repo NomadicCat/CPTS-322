@@ -26,7 +26,8 @@ public class ConversationManager : MonoBehaviour
 
     [Header("Story")]
     [SerializeField] private Story story;
-    
+    [Header("balancing variables")]
+    [SerializeField] public float questions;
     private bool isAwaitingResponse;
     private int selectedCharacter;
     #endregion
@@ -104,6 +105,11 @@ public class ConversationManager : MonoBehaviour
     #region Question and Response
     public void AskQuestion()
     {
+        if(questions <= 0)
+        {
+            return;
+        }
+        questions--;
         if(!isAwaitingResponse)
         {
             string question = inputField.text;

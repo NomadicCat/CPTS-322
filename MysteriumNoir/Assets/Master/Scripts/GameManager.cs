@@ -5,9 +5,18 @@ using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
-    public Scene Interogation;
-    public Scene Investigation;
-    public Scene Accusation;
+    #region attributes
+    public static GameManager Instance {get; private set;}
+    [Header("Scenes")]
+    [SerializeField] public Scene Interogation;
+    [SerializeField] public Scene Investigation;
+    [SerializeField] public Scene Accusation;
+
+    [Header("Objects")]
+    [SerializeField] public GameObject Player;
+    [SerializeField] public ConversationManager ConversationManager;
+    [SerializeField] public GameObject OutOfMoves;
+    [SerializeField] public GameObject OutOfQuestions;
     private enum GameState
     {
         Interogation,
@@ -17,27 +26,69 @@ public class GameManager : MonoBehaviour
     private GameState currentState;
     private int days;
 
+    #endregion
 
+    #region methods
     // Start is called before the first frame update
     void Start()
     {
-        currentState = GameState.Interogation;
     }
-
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+        
+    }
+    public void Interogate()
+    {
+        currentState = GameState.Interogation;
+        SceneManager.LoadScene(Interogation.name);
+    }
+    public void Investigate()
+    {
+        currentState = GameState.Investigation;
+        SceneManager.LoadScene(Investigation.name);
+    }
+    public void Accuse()
+    {
+        currentState = GameState.Accusation;
+        SceneManager.LoadScene(Accusation.name);
+    }
     // Update is called once per frame
     void Update()
     {
-        if(currentState == GameState.Interogation)
+        if(Player.GetComponent<Player>().GetMoveCount() <= 0)
         {
-            SceneManager.LoadScene(Interogation.name);
+            OutOfMoves.SetActive(true);
+            Player.SetActive(false);
+            
         }
-        else if(currentState == GameState.Investigation)
+        if(ConversationManager != null)
         {
-            SceneManager.LoadScene(Investigation.name);
+            if(ConversationManager.questions <= 0)
+            {
+                OutOfQuestions.SetActive(true);
+                Player.SetActive(false);
+            }
         }
-        else if(currentState == GameState.Accusation)
+        if(OutOfMoves.activeSelf && Input.GetKeyDown(KeyCode.KeypadEnter))
         {
-            SceneManager.LoadScene(Accusation.name);
+            OutOfMoves.SetActive(false);
+           currentState = GameState.Interogation;
+           Interogate();
+        }
+        if(OutOfQuestions.activeSelf && Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            OutOfQuestions.SetActive(false);
+           currentState = GameState.Accusation;
+           Accuse();
         }
     }
+    #endregion
 }

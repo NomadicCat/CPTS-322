@@ -96,7 +96,7 @@ public class AIManager : MonoBehaviour
     {
         public string apiKey;
     }
-
+    
     private void LoadLocalAPIKey()
     {
         string path = Path.Combine(Directory.GetCurrentDirectory(),"api-key.json");

@@ -62,6 +62,11 @@ public class Player : MonoBehaviour
     private InteractableObject heldObject;
     #endregion
 
+
+    public int GetMoveCount()
+    {
+        return moveCount;
+    }
     private void Start()
     {
         moveCount = startingMoveCount;
