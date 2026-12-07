@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -6,16 +7,18 @@ public class Story : MonoBehaviour
 {
     public List<Character> characters = new List<Character>();
     public Character killer;
-
+    public List<string> weapons = new List<string> { "Knife", "Boombox", "lead pipe", "book" };
+    public string weapon;
     public string storyText;
 
-    //Awake runs before any other script's Start, so the cast and the killer
-    //are always assigned before the player can ask anyone a question.
+    //Awake sets up the case before any other script's Start can use it.
     public void Awake()
     {
         CaseFile.Reset();
+        characters.RemoveAll(character => character == null);
         for(int i = 0; i < 6; i++) characters.Add(CreateCharacter(i));
         AssignKiller();
+        AssignWeapon();
     }
 
     //Creates a real GameObject with a Character component, parented under
@@ -40,12 +43,21 @@ public class Story : MonoBehaviour
         killer.isKiller = true;
     }
 
+    private void AssignWeapon()
+    {
+        List<string> candidates = weapons?.FindAll(candidate => !string.IsNullOrWhiteSpace(candidate));
+        weapon = candidates != null && candidates.Count > 0
+            ? candidates[Random.Range(0, candidates.Count)].Trim()
+            : null;
+    }
+
     //Builds the ground truth of the case, then gives every character their
     //own partial knowledge (clues they glimpsed, things they know about
     //their neighbors) before they write their personal retelling.
     private async void GenerateStory()
     {
         storyText = await GenerateStoryText();
+        if (string.IsNullOrEmpty(storyText)) return;
 
         string roster = BuildRoster();
         List<Task> knowledgeTasks = new List<Task>();
@@ -64,18 +76,29 @@ public class Story : MonoBehaviour
     //innocent character can quote the culprit from it.
     public async Task<string> GenerateStoryText()
     {
+        string caseWeapon = weapon;
+        if (string.IsNullOrWhiteSpace(caseWeapon))
+        {
+            Debug.LogError("Story: configure at least one non-blank weapon before generating a case.", this);
+            return null;
+        }
+
         List<ChatMessage> messages = new List<ChatMessage>
         {
             new ChatMessage("system", "You are a mystery writer creating the hidden truth of a murder case for a detective game."),
             new ChatMessage("user",
                 "Write the true account (under 300 words) of a murder involving these suspects:\n" + BuildRoster() +
-                "\nThe victim is NOT one of the suspects. Describe how the murder was done and include concrete details a detective could verify: approximate times, places, sounds, objects, and small incidents before and during the crime. Spread the events across different parts of the property (kitchen, garden, upstairs, study, garage, living room, porch, basement) so that people in different places would each have noticed different fragments. Do NOT reveal which suspect is the killer.")
+                "\nThe murder weapon is \"" + caseWeapon + "\". Name it exactly as written, make it the actual murder weapon, and include a clue tied to it. Do not substitute another weapon." +
+                "\nThe victim is NOT one of the suspects. Describe the crime and include concrete details a detective could verify: approximate times, places, sounds, objects, and small incidents before and during the crime. Spread the events across different parts of the property (kitchen, garden, upstairs, study, garage, living room, porch, basement) so that people in different places would each have noticed different fragments. Do NOT reveal which suspect is the killer.")
         };
 
         string result = await AIManager.Instance.GenerateResponse(messages);
-        if (string.IsNullOrEmpty(result))
+        if (string.IsNullOrWhiteSpace(result) ||
+            !Regex.IsMatch(result, @"(?<!\w)" + Regex.Escape(caseWeapon) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
         {
-            result = "A guest was found dead after the lights went out at 9pm. When they came back on, the victim was on the floor and a window stood open. Everyone claims they were alone at the time.";
+            Debug.LogWarning("Story: no usable account included the selected murder weapon. Using the fallback story.", this);
+            result = "A guest was found dead after the lights went out at 9pm. The object found beside the victim was the murder weapon: " + caseWeapon +
+                ". A window stood open when the lights came back on. Everyone claims they were alone at the time.";
         }
         storyText = result;
         return storyText;
