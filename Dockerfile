@@ -1,6 +1,6 @@
 FROM nginx:alpine
 
-COPY Build/ /usr/share/nginx/html/Build/
+COPY MysteriumNoir/Build/ /usr/share/nginx/html/Build/
 COPY MysteriumNoir/index.html /usr/share/nginx/html/
 
 EXPOSE 80
