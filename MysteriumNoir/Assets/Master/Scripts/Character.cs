@@ -203,6 +203,14 @@ public class Character : MonoBehaviour
     private static readonly HashSet<string> usedNames = new HashSet<string>();
     private static readonly HashSet<string> usedJobs = new HashSet<string>();
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ResetIdentityPools()
+    {
+        usedNames.Clear();
+        usedJobs.Clear();
+        usedVantagePoints.Clear();
+    }
+
     //Runs when the component is added or the scene loads. Picks a unique
     //name and job. The Story triggers AI generation of this character's
     //knowledge and backstory once the story exists.

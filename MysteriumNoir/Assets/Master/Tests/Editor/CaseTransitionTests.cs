@@ -22,6 +22,64 @@ public class CaseTransitionTests
                 UnityEngine.Object.DestroyImmediate(obj);
         }
         objects.Clear();
+        CaseFile.Reset();
+        Character.ResetIdentityPools();
+    }
+
+    [Test]
+    public void ResetCaseReplacesCastAndClearsPreviousCaseData()
+    {
+        Story story = CreateObject("Test Story").AddComponent<Story>();
+        Character previousSuspect = CreateObject("Previous Suspect").AddComponent<Character>();
+        Character previousVictim = CreateObject("Previous Victim").AddComponent<Character>();
+        story.characters.Add(previousSuspect);
+        story.victim = previousVictim;
+        story.killer = previousSuspect;
+        story.storyText = "Previous case";
+        previousSuspect.memory.Add(new ChatMessage("user", "Previous question"));
+        CaseFile.Record("Previous Suspect", "Question", "Old testimony", false, false);
+        Task previousGeneration = Task.FromResult(true);
+        SetField(story, "<GenerationTask>k__BackingField", previousGeneration);
+        story.weapons.Clear();
+        LogAssert.Expect(LogType.Error, "Story: configure at least one non-blank weapon before generating a case.");
+
+        story.ResetCase();
+
+        Assert.That(previousSuspect == null, Is.True);
+        Assert.That(previousVictim == null, Is.True);
+        Assert.That(story.characters.Count, Is.EqualTo(6));
+        CollectionAssert.DoesNotContain(story.characters, story.victim);
+        Assert.That(story.victim.isDead, Is.True);
+        CollectionAssert.Contains(story.characters, story.killer);
+        Assert.That(story.storyText, Is.Null.Or.Empty);
+        Assert.That(CaseFile.Testimonies, Is.Empty);
+        Assert.That(story.GenerationTask, Is.Not.SameAs(previousGeneration));
+        Assert.That(story.GenerationTask.IsFaulted, Is.True);
+        Assert.That(story.GenerationTask.Exception.GetBaseException(), Is.TypeOf<InvalidOperationException>());
+        foreach (Character character in story.characters)
+            Assert.That(character.memory, Is.Empty);
+    }
+
+    [Test]
+    public void RepeatedCasesDoNotExhaustCharacterIdentityPools()
+    {
+        for (int run = 0; run < 4; run++)
+        {
+            Character.ResetIdentityPools();
+            HashSet<string> names = new HashSet<string>();
+            HashSet<string> jobs = new HashSet<string>();
+            HashSet<string> vantagePoints = new HashSet<string>();
+            for (int i = 0; i < 7; i++)
+            {
+                Character character = CreateObject("Test Character").AddComponent<Character>();
+                Invoke(character, "Awake");
+                Assert.That(names.Add(character.characterName), Is.True);
+                Assert.That(jobs.Add(character.job), Is.True);
+                Assert.That(vantagePoints.Add(character.vantagePoint), Is.True);
+                StringAssert.DoesNotStartWith("Job ", character.job);
+                StringAssert.DoesNotStartWith("somewhere on their own", character.vantagePoint);
+            }
+        }
     }
 
     [Test]

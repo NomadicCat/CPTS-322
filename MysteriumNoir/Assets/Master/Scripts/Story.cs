@@ -14,23 +14,46 @@ public class Story : MonoBehaviour
     public string weapon;
     public string storyText;
     public Task GenerationTask { get; private set; }
+    private int generationVersion;
 
-    //Awake sets up the case before any other script's Start can use it.
+    //The GameManager starts owned cases; standalone Story components initialize themselves.
     public void Awake()
     {
         GameManager owner = GetComponent<GameManager>();
-        if (owner != null && GameManager.Instance != owner)
+        if (owner != null)
             return;
 
+        ResetCase();
+    }
+
+    public void ResetCase()
+    {
+        generationVersion++;
+        HashSet<Character> previousCharacters = new HashSet<Character>(characters);
+        previousCharacters.Add(victim);
+        foreach (Character character in previousCharacters)
+        {
+            if (character == null)
+                continue;
+            if (Application.isPlaying)
+                Destroy(character.gameObject);
+            else
+                DestroyImmediate(character.gameObject);
+        }
+        characters.Clear();
+        victim = null;
+        killer = null;
+        weapon = null;
+        storyText = null;
         CaseFile.Reset();
-        characters.RemoveAll(character => character == null);
+        Character.ResetIdentityPools();
         for(int i = 0; i < 6; i++) characters.Add(CreateCharacter(i));
         victim = CreateCharacter(characters.Count);
         victim.isDead = true;
         victim.gameObject.name = "Victim - " + victim.characterName;
         AssignKiller();
         AssignWeapon();
-        GenerationTask = GenerateStory();
+        GenerationTask = GenerateStory(generationVersion);
     }
 
     //Creates a real GameObject with a Character component, parented under
@@ -61,10 +84,11 @@ public class Story : MonoBehaviour
     //Builds the ground truth of the case, then gives every character their
     //own partial knowledge (clues they glimpsed, things they know about
     //their neighbors) before they write their personal retelling.
-    private async Task GenerateStory()
+    private async Task GenerateStory(int version)
     {
-        storyText = await GenerateStoryText();
-        if (this == null) return;
+        string generatedStory = await GenerateStoryText();
+        if (this == null || version != generationVersion) return;
+        storyText = generatedStory;
         if (string.IsNullOrEmpty(storyText))
             throw new InvalidOperationException("The case story could not be generated.");
 
@@ -78,7 +102,7 @@ public class Story : MonoBehaviour
         }
         await Task.WhenAll(knowledgeTasks);
 
-        if (this == null) return;
+        if (this == null || version != generationVersion) return;
 
         List<Task> backstoryTasks = new List<Task>();
         foreach(Character character in characters)
@@ -91,6 +115,7 @@ public class Story : MonoBehaviour
     //innocent character can quote the culprit from it.
     public async Task<string> GenerateStoryText()
     {
+        int version = generationVersion;
         string caseWeapon = weapon;
         if (string.IsNullOrWhiteSpace(caseWeapon))
         {
@@ -112,6 +137,9 @@ public class Story : MonoBehaviour
         };
 
         string result = await AIManager.Instance.GenerateResponse(messages);
+        // A previous case may finish its request after a new game has already started.
+        if (this == null || version != generationVersion)
+            return null;
         if (string.IsNullOrWhiteSpace(result) ||
             !Regex.IsMatch(result, @"(?<!\w)" + Regex.Escape(caseWeapon) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
             !Regex.IsMatch(result, @"(?<!\w)" + Regex.Escape(victim.characterName) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))

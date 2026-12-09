@@ -19,7 +19,9 @@ When moves run out, movement locks and the out-of-moves screen appears. Press En
 
 ## Interrogation and accusation
 
-The launch-generated case and suspects persist between scenes. Starting investigation or interrogation waits on a Preparing Case screen until the story, suspects' knowledge, and backstories have finished generating, so the case is ready before investigation clues are initialized. If generation fails, the loading screen reports the error; press Enter to return without changing scenes. Interrogation provides 20 questions per interrogation. Previous conversations remain visible and are remembered by the suspects.
+The generated case and suspects persist between scenes. Starting investigation or interrogation waits on a Preparing Case screen until the story, suspects' knowledge, and backstories have finished generating, so the case is ready before investigation clues are initialized. If generation fails, the loading screen reports the error; press Enter to return without changing scenes. Interrogation provides 20 questions per interrogation. Previous conversations remain visible and are remembered by the suspects.
+
+After winning, losing, or quitting to the main menu, selecting Play starts a fresh case with new suspects and a new victim, clears previous testimony and conversations, and resets the day to 1. Passing an accusation continues the current case instead.
 
 After the final question's response finishes, an Out of Questions screen appears in the same style as Out of Moves. Press Enter to continue to accusation.
 

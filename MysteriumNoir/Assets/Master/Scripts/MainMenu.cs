@@ -93,7 +93,7 @@ public class MainMenu : MonoBehaviour
         if (GameManager.Instance == null)
             new GameObject("GameManager").AddComponent<GameManager>();
         GameManager.Instance.Investigation = investigationScene;
-        GameManager.Instance.Investigate();
+        GameManager.Instance.StartNewCase();
     }
 
     public void StartInterrogation()
@@ -101,7 +101,7 @@ public class MainMenu : MonoBehaviour
         if (GameManager.Instance == null)
             new GameObject("GameManager").AddComponent<GameManager>();
         GameManager.Instance.Interogation = interrogationScene;
-        GameManager.Instance.Interogate();
+        GameManager.Instance.StartNewCase(true);
     }
 
     public void GoToSettings()

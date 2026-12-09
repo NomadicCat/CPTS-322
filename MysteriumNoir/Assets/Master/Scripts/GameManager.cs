@@ -186,6 +186,8 @@ public class GameManager : MonoBehaviour
         CaseStory = GetComponent<Story>();
         if (CaseStory == null)
             CaseStory = gameObject.AddComponent<Story>();
+        if (SceneManager.GetActiveScene().name != "menu-main")
+            CaseStory.ResetCase();
     }
 
     public void BindConversation(ConversationManager conversation)
@@ -252,6 +254,12 @@ public class GameManager : MonoBehaviour
         return overlay;
     }
 
+    public void StartNewCase(bool startWithInterrogation = false)
+    {
+        LoadScene(startWithInterrogation ? Interogation : Investigation,
+            startWithInterrogation ? GameState.Interogation : GameState.Investigation, newCase: true);
+    }
+
     public void Interogate()
     {
         LoadScene(Interogation, GameState.Interogation);
@@ -281,7 +289,7 @@ public class GameManager : MonoBehaviour
         return "F";
     }
 
-    private void LoadScene(string sceneName, GameState state, bool nextDay = false)
+    private void LoadScene(string sceneName, GameState state, bool nextDay = false, bool newCase = false)
     {
         if (loadingScene)
             return;
@@ -296,6 +304,11 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        if (newCase)
+        {
+            CaseStory.ResetCase();
+            DayCycle = 1;
+        }
         StartCoroutine(LoadPreparedScene(sceneName, state, nextDay));
     }
 
