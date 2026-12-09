@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 public class Story : MonoBehaviour
 {
@@ -10,15 +12,21 @@ public class Story : MonoBehaviour
     public List<string> weapons = new List<string> { "Knife", "Boombox", "lead pipe", "book" };
     public string weapon;
     public string storyText;
+    public Task GenerationTask { get; private set; }
 
     //Awake sets up the case before any other script's Start can use it.
     public void Awake()
     {
+        GameManager owner = GetComponent<GameManager>();
+        if (owner != null && GameManager.Instance != owner)
+            return;
+
         CaseFile.Reset();
         characters.RemoveAll(character => character == null);
         for(int i = 0; i < 6; i++) characters.Add(CreateCharacter(i));
         AssignKiller();
         AssignWeapon();
+        GenerationTask = GenerateStory();
     }
 
     //Creates a real GameObject with a Character component, parented under
@@ -28,11 +36,6 @@ public class Story : MonoBehaviour
         GameObject characterObject = new GameObject("Character " + (index + 1));
         characterObject.transform.SetParent(transform);
         return characterObject.AddComponent<Character>();
-    }
-
-    public void Start()
-    {
-        GenerateStory();
     }
 
     //Guarantees exactly one killer: clears any stale flags, then picks one.
@@ -54,10 +57,12 @@ public class Story : MonoBehaviour
     //Builds the ground truth of the case, then gives every character their
     //own partial knowledge (clues they glimpsed, things they know about
     //their neighbors) before they write their personal retelling.
-    private async void GenerateStory()
+    private async Task GenerateStory()
     {
         storyText = await GenerateStoryText();
-        if (this == null || string.IsNullOrEmpty(storyText)) return;
+        if (this == null) return;
+        if (string.IsNullOrEmpty(storyText))
+            throw new InvalidOperationException("The case story could not be generated.");
 
         string roster = BuildRoster();
         List<Task> knowledgeTasks = new List<Task>();
@@ -70,7 +75,10 @@ public class Story : MonoBehaviour
 
         if (this == null) return;
 
-        foreach(Character character in characters) character.GenerateBackStory();
+        List<Task> backstoryTasks = new List<Task>();
+        foreach(Character character in characters)
+            backstoryTasks.Add(character.GenerateBackStory());
+        await Task.WhenAll(backstoryTasks);
     }
 
     //The true account of the murder. Includes the method and concrete

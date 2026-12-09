@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public class PauseMenu : MonoBehaviour
 {
     [SerializeField] private RectTransform buttonTemplate;
+    [SerializeField] private string interrogationScene;
 
     private const string MainMenuScene = "menu-main";
     private static PauseMenu instance;
@@ -16,8 +17,21 @@ public class PauseMenu : MonoBehaviour
     public static bool IsPaused { get; private set; }
     public static bool InputBlocked => IsPaused || Time.frameCount == resumedFrame;
 
+    public static RectTransform GetButtonTemplate()
+    {
+        GameObject prefab = Resources.Load<GameObject>("PauseMenu");
+        PauseMenu pause = prefab != null ? prefab.GetComponent<PauseMenu>() : null;
+        if (pause == null || pause.buttonTemplate == null)
+        {
+            Debug.LogError("Pause menu: main menu button template is not configured.");
+            return null;
+        }
+        return pause.buttonTemplate;
+    }
+
     private GameObject overlay;
     private MainMenu menu;
+    private Button skipInvestigationButton;
     private GameObject previousSelection;
     private GameObject temporaryEventSystem;
     private CursorLockMode previousCursorLock;
@@ -94,7 +108,7 @@ public class PauseMenu : MonoBehaviour
         titleRect.sizeDelta = new Vector2(700, 100);
 
         menu = overlay.GetComponent<MainMenu>();
-        menu.InitializePauseMenu(buttonTemplate, title, Resume, QuitToMainMenu);
+        skipInvestigationButton = menu.InitializePauseMenu(buttonTemplate, title, Resume, QuitToMainMenu, SkipInvestigation);
         overlay.SetActive(false);
     }
 
@@ -121,6 +135,16 @@ public class PauseMenu : MonoBehaviour
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        bool isInvestigation = false;
+        foreach (Player player in FindObjectsOfType<Player>(true))
+        {
+            if (player.gameObject.scene == SceneManager.GetActiveScene())
+            {
+                isInvestigation = true;
+                break;
+            }
+        }
+        skipInvestigationButton.gameObject.SetActive(isInvestigation);
         overlay.SetActive(true);
         if (EventSystem.current == null)
         {
@@ -169,10 +193,29 @@ public class PauseMenu : MonoBehaviour
         SceneManager.LoadScene(MainMenuScene);
     }
 
+    private void SkipInvestigation()
+    {
+        if (string.IsNullOrWhiteSpace(interrogationScene) || !Application.CanStreamedLevelBeLoaded(interrogationScene))
+        {
+            Debug.LogError("Pause menu: interrogation scene is not available in Build Settings.", this);
+            return;
+        }
+
+        Resume();
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        SceneManager.LoadScene(interrogationScene);
+    }
+
     private void OnActiveSceneChanged(Scene previous, Scene next)
     {
         if (IsPaused)
             Resume();
+        if (next.name == MainMenuScene)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
     }
 
     private void OnDestroy()

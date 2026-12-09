@@ -1,68 +1,93 @@
-using System.Collections;
-using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class AccusationManager : MonoBehaviour
 {
-    #region win/lose methods
-    public void win(){winMenu.SetActive(true);}
+    private GameManager gameManager;
 
-    public void lose(){loseMenu.SetActive(true);}
-    #endregion
-    #region attributes
-    [Header("Accusation Menu")]
-    [SerializeField] public GameObject AccusationMenu;
-    [SerializeField] public GameObject winMenu;
-    [SerializeField] public GameObject loseMenu;
+    [Header("Scene UI")]
+    [SerializeField] private GameObject selectionPanel;
+    [SerializeField] private GameObject resultPanel;
+    [SerializeField] private TextMeshProUGUI resultText;
+    [SerializeField] private TextMeshProUGUI dayLabel;
+    [SerializeField] private Button[] suspectButtons;
+    [SerializeField] private TextMeshProUGUI[] suspectNames;
 
-    [Header("Buttons")]
-    [SerializeField] public Button AccuseButton;
-    [SerializeField] public Button BackButton;
-    [SerializeField] public Button ConfirmButton;
-    [SerializeField] public List<Button> CharacterButtons;
-    [Header("values")]
-    [SerializeField] public List<Character> Characters;
-    [SerializeField] public Character killer;
-    [SerializeField] public Character accused;
-    #endregion
-    
-    #region methods
-    void Start()
+    private void Start()
     {
-        AccusationMenu.SetActive(true);
-        findKiller();
-    }
-
-    public void findKiller()
-    {
-        foreach(Character guy in Characters)
+        if (GameManager.Instance == null)
+            new GameObject("GameManager").AddComponent<GameManager>();
+        gameManager = GameManager.Instance;
+        if (gameManager.CaseStory == null || selectionPanel == null || resultPanel == null ||
+            resultText == null || dayLabel == null || suspectButtons == null || suspectNames == null ||
+            suspectButtons.Length != gameManager.CaseStory.characters.Count ||
+            suspectNames.Length != suspectButtons.Length)
         {
-            if(guy.isKiller == true)
+            Debug.LogError("Accusation: configure the scene panels, labels, and one button per suspect.", this);
+            enabled = false;
+            return;
+        }
+
+        for (int i = 0; i < gameManager.CaseStory.characters.Count; i++)
+        {
+            if (suspectButtons[i] == null || suspectNames[i] == null)
             {
-                killer = guy;
+                Debug.LogError("Accusation: a suspect button or name label is not assigned.", this);
+                enabled = false;
                 return;
             }
+            suspectNames[i].text = gameManager.CaseStory.characters[i].characterName;
         }
+        dayLabel.text = "Day " + gameManager.DayCycle;
+        selectionPanel.SetActive(true);
+        resultPanel.SetActive(false);
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
-    public void OnClickCharacter(Character character)
+    public void SelectSuspect(int index)
     {
-        accused = character;
-        if(makeAccusation(accused)==true) win();
-        else lose();
-        
+        if (!enabled || gameManager == null)
+            return;
+        if (index < 0 || index >= gameManager.CaseStory.characters.Count)
+        {
+            Debug.LogError("Accusation: suspect button index is outside the case roster.", this);
+            return;
+        }
+        MakeAccusation(gameManager.CaseStory.characters[index]);
     }
-    public bool makeAccusation(Character accused)
+
+    public void PassAccusation()
     {
-        if(accused == killer) return true;
-        return false;
+        if (enabled && gameManager != null)
+            gameManager.PassAccusation();
     }
-    // Update is called once per frame
-    void Update()
+
+    public void MakeAccusation(Character suspect)
     {
-        
+        if (suspect == null || !gameManager.CaseStory.characters.Contains(suspect))
+        {
+            Debug.LogError("Accusation: the selected suspect is not part of this case.", this);
+            return;
+        }
+
+        resultText.text = suspect == gameManager.CaseStory.killer
+            ? "Correct! " + suspect.characterName + " was the killer.\nGrade: " + gameManager.GetGrade()
+            : "Incorrect. " + suspect.characterName + " was not the killer.\nThe killer was " +
+              gameManager.CaseStory.killer.characterName + ".";
+        selectionPanel.SetActive(false);
+        resultPanel.SetActive(true);
     }
-    #endregion
+
+    public void ReturnToMainMenu()
+    {
+        if (!Application.CanStreamedLevelBeLoaded("menu-main"))
+        {
+            Debug.LogError("Accusation: main menu is not available in Build Settings.", this);
+            return;
+        }
+        SceneManager.LoadScene("menu-main");
+    }
 }

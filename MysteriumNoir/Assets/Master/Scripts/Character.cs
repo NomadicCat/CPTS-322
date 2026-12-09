@@ -104,11 +104,20 @@ public class Character : MonoBehaviour
     //they are the killer), so the player never sees the classification.
     private async void RecordTestimony(string question, string response)
     {
-        string verdict = await sendToAI(
-            "The detective asked you: \"" + question + "\" and you answered: \"" + response + "\". " +
-            "Given what you actually know and whether you are the killer, judge your own answer. " +
-            "Reply with exactly one word: TRUTH if it was honest, LIE if you deliberately deceived the detective, " +
-            "or SPECULATION if you improvised beyond what you actually know.", false);
+        string verdict;
+        try
+        {
+            verdict = await sendToAI(
+                "The detective asked you: \"" + question + "\" and you answered: \"" + response + "\". " +
+                "Given what you actually know and whether you are the killer, judge your own answer. " +
+                "Reply with exactly one word: TRUTH if it was honest, LIE if you deliberately deceived the detective, " +
+                "or SPECULATION if you improvised beyond what you actually know.", false);
+        }
+        catch (System.InvalidOperationException exception)
+        {
+            Debug.LogException(exception, this);
+            return;
+        }
 
         if (this == null)
             return;
@@ -295,7 +304,10 @@ public class Character : MonoBehaviour
         prompt += "\nFormat every line as either 'CLUE: ...' for things you saw, heard, or will claim, or 'NEIGHBOR: <name> - ...' for knowledge about another person. No other text.";
 
         string response = await sendToAI(prompt, false);
-        if (!string.IsNullOrEmpty(response)) ParseKeyInfo(response);
+        if (this == null) return;
+        if (string.IsNullOrWhiteSpace(response))
+            throw new System.InvalidOperationException("Could not generate knowledge for " + characterName + ".");
+        ParseKeyInfo(response);
         BuildAIArchetype();
     }
 
@@ -322,7 +334,7 @@ public class Character : MonoBehaviour
 
     //Called by Story once the actual events and this character's knowledge
     //exist, so the retelling is grounded in both.
-    public async void GenerateBackStory()
+    public async Task GenerateBackStory()
     {
         string knowledge = "";
         foreach (string info in keyInfo) knowledge += "- " + info + "\n";
@@ -332,6 +344,9 @@ public class Character : MonoBehaviour
             "\nAround the time of the events they were " + vantagePoint + "." +
             "\nThings " + characterName + " personally knows or noticed:\n" + knowledge +
             "\nWrite it as their personal story of that day, in their own voice: what they were doing, what they saw and heard, who they ran into, what they made of it, and how they felt. Include small sensory details (sounds, smells, weather, objects) that make it feel lived-in. Stay anchored to where they were and what they were doing, weaving in only what they personally know. Do not include details from the actual events that they could not have perceived.", false);
+        if (this == null) return;
+        if (string.IsNullOrWhiteSpace(backStory))
+            throw new System.InvalidOperationException("Could not generate a backstory for " + characterName + ".");
         BuildAIArchetype();
     }
 

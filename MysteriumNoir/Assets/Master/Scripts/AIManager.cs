@@ -74,6 +74,7 @@ public class AIManager : MonoBehaviour
     [SerializeField] private string model = "gpt-4o-mini";
 
     private string apiKey;
+    private string apiKeyError;
 
     private void Awake()
     {
@@ -92,6 +93,7 @@ public class AIManager : MonoBehaviour
     // LOAD API KEY ==========================================================
     #region Load API Key
 
+    [Serializable]
     private class APIKeyClass
     {
         public string apiKey;
@@ -99,24 +101,52 @@ public class AIManager : MonoBehaviour
     
     private void LoadLocalAPIKey()
     {
-        string path = Path.Combine(Directory.GetCurrentDirectory(),"api-key.json");
+        DirectoryInfo projectDirectory = Directory.GetParent(Application.dataPath);
+        string path = Path.Combine(projectDirectory.FullName, "api-key.json");
+#if UNITY_EDITOR
+        if (!File.Exists(path) && projectDirectory.Parent != null)
+            path = Path.Combine(projectDirectory.Parent.FullName, "api-key.json");
+#endif
 
         if (!File.Exists(path))
         {
-            Debug.LogError($"Local API key file not found: {path}");
+            apiKeyError = "OpenAI API key file not found. See the README for setup.";
+            Debug.LogError(apiKeyError, this);
             return;
         }
 
-        string json = File.ReadAllText(path);
-        APIKeyClass config = JsonUtility.FromJson<APIKeyClass>(json);
+        APIKeyClass config;
+        try
+        {
+            config = JsonUtility.FromJson<APIKeyClass>(File.ReadAllText(path));
+        }
+        catch (IOException exception)
+        {
+            apiKeyError = "Unable to read the OpenAI API key file.";
+            Debug.LogException(exception, this);
+            return;
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            apiKeyError = "Access to the OpenAI API key file was denied.";
+            Debug.LogException(exception, this);
+            return;
+        }
+        catch (ArgumentException exception)
+        {
+            apiKeyError = "The OpenAI API key file is not valid JSON.";
+            Debug.LogException(exception, this);
+            return;
+        }
 
         if (config == null ||string.IsNullOrWhiteSpace(config.apiKey))
         {
-            Debug.LogError("Local API key is missing.");
+            apiKeyError = "The OpenAI API key file must contain a non-empty apiKey field.";
+            Debug.LogError(apiKeyError, this);
             return;
         }
 
-        apiKey = config.apiKey;
+        apiKey = config.apiKey.Trim();
     }
     #endregion
 
@@ -130,6 +160,9 @@ public class AIManager : MonoBehaviour
 
     public async Task<string> GenerateResponse(List<ChatMessage> messages)
     {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new InvalidOperationException(apiKeyError ?? "OpenAI API key is not configured.");
+
         ChatCompletionRequest requestBody = new ChatCompletionRequest(model, messages.ToArray());
 
         string json = JsonUtility.ToJson(requestBody);
@@ -153,23 +186,28 @@ public class AIManager : MonoBehaviour
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                string details = string.IsNullOrEmpty(request.downloadHandler.text)
-                    ? request.error
-                    : request.downloadHandler.text;
-
-                Debug.Log("OpenAI request failed (HTTP " + request.responseCode + "): " + details);
-                return "";
+                if (request.responseCode == 401 || request.responseCode == 403)
+                    throw new InvalidOperationException("OpenAI authentication failed. Check the API key and its permissions.");
+                if (request.responseCode == 429)
+                    throw new InvalidOperationException("OpenAI rate limit or quota reached. Check the account and try again.");
+                throw new InvalidOperationException("OpenAI request failed (HTTP " + request.responseCode + "): " + request.error);
             }
 
-            ChatCompletionResponse response =
-                JsonUtility.FromJson<ChatCompletionResponse>(request.downloadHandler.text);
+            ChatCompletionResponse response;
+            try
+            {
+                response = JsonUtility.FromJson<ChatCompletionResponse>(request.downloadHandler.text);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidOperationException("OpenAI returned malformed JSON.", exception);
+            }
 
             if (response == null || response.choices == null || response.choices.Length == 0 ||
-                response.choices[0].message == null ||
-                string.IsNullOrEmpty(response.choices[0].message.content))
+                response.choices[0] == null || response.choices[0].message == null ||
+                string.IsNullOrWhiteSpace(response.choices[0].message.content))
             {
-                Debug.Log("OpenAI response is empty or invalid.");
-                return "";
+                throw new InvalidOperationException("OpenAI returned an empty or invalid response.");
             }
 
             return response.choices[0].message.content.Trim();

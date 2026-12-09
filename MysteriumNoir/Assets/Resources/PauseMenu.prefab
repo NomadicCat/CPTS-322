@@ -45,3 +45,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   buttonTemplate: {fileID: 7842678581535939846, guid: c8bbd186857cab14fb17957315be92fd, type: 3}
+  interrogationScene: level-conversation

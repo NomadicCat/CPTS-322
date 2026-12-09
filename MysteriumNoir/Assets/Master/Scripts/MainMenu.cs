@@ -48,14 +48,23 @@ public class MainMenu : MonoBehaviour
             Screen.fullScreen = PlayerPrefs.GetInt(FullscreenKey) != 0;
     }
 
+    private void Start()
+    {
+        if (!isPauseMenu)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+
     private void Update()
     {
         if (!isPauseMenu && SettingsOpen && Input.GetKeyDown(KeyCode.Escape))
             CloseSettings();
     }
 
-    public void InitializePauseMenu(RectTransform buttonTemplate, TextMeshProUGUI pauseTitle,
-        UnityAction continueAction, UnityAction quitAction)
+    public Button InitializePauseMenu(RectTransform buttonTemplate, TextMeshProUGUI pauseTitle,
+        UnityAction continueAction, UnityAction quitAction, UnityAction skipInvestigationAction)
     {
         isPauseMenu = true;
         settingsButton = buttonTemplate;
@@ -69,6 +78,9 @@ public class MainMenu : MonoBehaviour
         settingsButton = (RectTransform)settings.transform;
         CreateSettingButton((RectTransform)transform, -200, quitAction, out label);
         label.text = "Quit to Main Menu";
+        Button skip = CreateSettingButton((RectTransform)transform, -310, skipInvestigationAction, out label);
+        label.text = "Skip Investigation";
+        return skip;
     }
 
     public void StartGame()
@@ -97,6 +109,12 @@ public class MainMenu : MonoBehaviour
         if (settingsPanel == null)
             CreateSettingsPanel();
 
+        menuButtons.Clear();
+        foreach (Transform child in transform)
+        {
+            if (child.GetComponent<Button>() != null && child.gameObject.activeSelf)
+                menuButtons.Add(child.gameObject);
+        }
         foreach (GameObject button in menuButtons)
             button.SetActive(false);
         title.text = "Settings";
@@ -126,12 +144,6 @@ public class MainMenu : MonoBehaviour
     private void CreateSettingsPanel()
     {
         menuTitle = title.text;
-        foreach (Transform child in transform)
-        {
-            if (child.GetComponent<Button>() != null && child.gameObject.activeSelf)
-                menuButtons.Add(child.gameObject);
-        }
-
         settingsPanel = new GameObject("Settings Panel", typeof(RectTransform));
         RectTransform panel = settingsPanel.GetComponent<RectTransform>();
         panel.SetParent(transform, false);
@@ -234,18 +246,24 @@ public class MainMenu : MonoBehaviour
 
     private Button CreateSettingButton(RectTransform panel, float y, UnityAction action, out TextMeshProUGUI label)
     {
-        RectTransform row = Instantiate(settingsButton, panel);
+        return CreateStyledButton(settingsButton, panel, new Vector2(0, y), 700, action, out label);
+    }
+
+    public static Button CreateStyledButton(RectTransform template, RectTransform panel, Vector2 position,
+        float width, UnityAction action, out TextMeshProUGUI label)
+    {
+        RectTransform row = Instantiate(template, panel);
         row.gameObject.SetActive(true);
         row.name = "Settings Option";
         row.anchorMin = row.anchorMax = new Vector2(0.5f, 0.5f);
-        row.anchoredPosition = new Vector2(0, y);
-        row.sizeDelta = new Vector2(700, 55);
+        row.anchoredPosition = position;
+        row.sizeDelta = new Vector2(width, 55);
         row.localScale = Vector3.one;
 
         RectTransform leftDecoration = (RectTransform)row.Find("Text Decoration (1)");
         RectTransform rightDecoration = (RectTransform)row.Find("Text Decoration");
-        leftDecoration.anchoredPosition = new Vector2(-360, -1.5f);
-        rightDecoration.anchoredPosition = new Vector2(360, -1.5f);
+        leftDecoration.anchoredPosition = new Vector2(-width / 2 - 10, -1.5f);
+        rightDecoration.anchoredPosition = new Vector2(width / 2 + 10, -1.5f);
         label = row.Find("Text (TMP)").GetComponent<TextMeshProUGUI>();
         label.fontSize = 34;
         label.enableAutoSizing = true;

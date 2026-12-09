@@ -51,6 +51,7 @@ public class Player : MonoBehaviour
     [SerializeField] private TextMeshProUGUI message;
 
     private int moveCount;
+    private bool movementLocked;
     private float wasdMoveTimer;
     private float lookX;
     private float lookY;
@@ -76,14 +77,22 @@ public class Player : MonoBehaviour
 
     private void Update()
     {
-        if (PauseMenu.InputBlocked)
+        if (PauseMenu.InputBlocked || movementLocked)
+        {
+            StopMovement();
             return;
+        }
 
         if (movementType == PlayerMovementType.WASD)
             SpendWASDMoves(Time.deltaTime);
 
         message.text = "";
         moveCounter.text = "Moves Remaining: " + moveCount;
+        if (moveCount <= 0)
+        {
+            FinishInvestigation();
+            return;
+        }
 
         // CAMERA ===============================================================================
         #region Camera
@@ -115,8 +124,14 @@ public class Player : MonoBehaviour
         // WASD movement
         if(movementType == PlayerMovementType.WASD)
         {
-            moveDirection = orientation.forward * Input.GetAxisRaw("Vertical") + orientation.right * Input.GetAxisRaw("Horizontal");
-            moveVector = Vector3.Lerp(moveVector, moveDirection * moveSpeed, Time.deltaTime * moveAcceleration);
+            float vertical = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            float horizontal = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            moveDirection = orientation.forward * vertical + orientation.right * horizontal;
+            moveVector = moveDirection == Vector3.zero
+                ? Vector3.zero
+                : Vector3.Lerp(moveVector, moveDirection * moveSpeed, Time.deltaTime * moveAcceleration);
             rb.velocity = moveVector;
         }
 
@@ -139,7 +154,16 @@ public class Player : MonoBehaviour
                             targetNode = movementNode;
                             targetNode.EnterNode();
 
+                            // Complete the final selected move before locking movement.
+                            if (moveCount == 1)
+                                transform.position = targetNode.transform.position;
                             moveCount--;
+                            moveCounter.text = "Moves Remaining: " + moveCount;
+                            if (moveCount <= 0)
+                            {
+                                FinishInvestigation();
+                                return;
+                            }
                         }
                     }
                 }
@@ -196,6 +220,55 @@ public class Player : MonoBehaviour
 
         #endregion
 
+    }
+
+    private void StopMovement()
+    {
+        moveDirection = Vector3.zero;
+        moveVector = Vector3.zero;
+        if (rb != null && !rb.isKinematic)
+            rb.velocity = Vector3.zero;
+    }
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (!hasFocus)
+            StopMovement();
+    }
+
+    private void OnDisable()
+    {
+        StopMovement();
+    }
+
+    public void LockMovement()
+    {
+        if (movementLocked)
+            return;
+
+        movementLocked = true;
+        StopMovement();
+        if (moveCounter != null)
+            moveCounter.text = "Moves Remaining: " + moveCount;
+        if (message != null)
+            message.text = "";
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    private void FinishInvestigation()
+    {
+        LockMovement();
+        if (GameManager.Instance == null)
+        {
+            Debug.LogError("Player: no GameManager is available to end the investigation.", this);
+            return;
+        }
+        GameManager.Instance.ShowOutOfMoves(this);
     }
 
     private void SpendWASDMoves(float elapsed)

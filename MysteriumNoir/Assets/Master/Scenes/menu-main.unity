@@ -837,11 +837,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 15706356655411297, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
       propertyPath: Interogation
-      value: Level-conversation
+      value: level-conversation
       objectReference: {fileID: 0}
     - target: {fileID: 15706356655411297, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
       propertyPath: Investigation
       value: Appartments
+      objectReference: {fileID: 0}
+    - target: {fileID: 15706356655411297, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
+      propertyPath: ConversationManager
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 194004570868239133, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
       propertyPath: m_Name
@@ -887,7 +891,8 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 8849024208097837545, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
