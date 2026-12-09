@@ -8,6 +8,19 @@ The default weapon pool includes Knife, Boombox, lead pipe, book, and Wrench. Ea
 
 Case and character generation use the OpenAI API. Place an `api-key.json` file containing `{"apiKey":"YOUR_KEY"}` in the `MysteriumNoir` project folder. In the Unity Editor, the repository root is also supported. Both locations are ignored by Git. For a standalone build, put the file beside the executable. Restart Play mode or the game after changing the key. A valid key, network connection, and available API quota are required.
 
+### GitHub Actions WebGL builds
+
+**Warning:** GitHub Secrets keep the key out of Git, not out of the game. The downloadable artifact contains the key, and anyone who can play a hosted WebGL build can retrieve it. Use a separate, restricted project key for a short-lived demo, monitor usage, and revoke it afterwards. Use a backend instead for public distribution. Never commit a real key.
+
+1. In GitHub, open **Settings > Secrets and variables > Actions** and add `OPENAI_API_KEY` with the raw key (not JSON).
+2. Configure [GameCI Unity activation](https://game.ci/docs/github/activation/): add `UNITY_EMAIL` and `UNITY_PASSWORD`, plus `UNITY_LICENSE` for a Personal license or `UNITY_SERIAL` for Pro. Do not commit these credentials.
+3. After the workflow is on the default branch, open **Actions > Build WebGL with API key > Run workflow** and select that branch. It uses the project's Unity version and enabled scenes.
+4. Download `MysteriumNoir-WebGL` from the completed run and extract it. Artifacts expire after one day. Host the entire extracted folder over HTTP(S), including its generated `index.html`, `Build`, `TemplateData`, and `StreamingAssets` contents; opening the HTML directly from disk will not work. Configure the host's [Unity WebGL compression headers](https://docs.unity3d.com/2022.3/Documentation/Manual/webgl-deploying.html) to match the build's compression settings, or enable Decompression Fallback in Unity's WebGL Publishing Settings before building.
+
+The workflow builds first, then writes the secret to the output's `StreamingAssets/api-key.json`. The WebGL player fetches this file and waits for it before making AI requests. Missing or invalid configuration is reported as an error. For a manual WebGL build, create the same file in its output folder. Editor and desktop key loading are unchanged.
+
+This manual workflow does not modify the existing Docker publishing workflow or deploy the generated build. Do not copy the injected key back into the repository or publish the artifact unintentionally.
+
 ## Settings
 
 From the main menu, select Settings to adjust master volume and mouse sensitivity with sliders. Mouse sensitivity defaults to 5 until changed. Click fullscreen, graphics quality, or VSync to cycle their values. Changes take effect immediately and are saved when returning to the menu. Use Back or Escape to return. Exit closes the standalone game or stops Play mode in the Unity Editor.

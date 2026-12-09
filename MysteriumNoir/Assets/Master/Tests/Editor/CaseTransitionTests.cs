@@ -27,6 +27,47 @@ public class CaseTransitionTests
     }
 
     [Test]
+    public void APIKeyConfigurationTrimsTheConfiguredValue()
+    {
+        AIManager manager = CreateObject("Test AI Manager").AddComponent<AIManager>();
+
+        Invoke(manager, "ApplyAPIKeyConfiguration", "{\"apiKey\":\"  example-value  \"}");
+
+        Assert.That(typeof(AIManager).GetField("apiKey", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(manager), Is.EqualTo("example-value"));
+    }
+
+    [TestCase("{}")]
+    [TestCase("{\"apiKey\":\" \"}")]
+    public void MissingAPIKeyFailsBeforeSendingAnAIRequest(string json)
+    {
+        AIManager manager = CreateObject("Test AI Manager").AddComponent<AIManager>();
+        LogAssert.Expect(LogType.Error, "The OpenAI API key file must contain a non-empty apiKey field.");
+
+        Invoke(manager, "ApplyAPIKeyConfiguration", json);
+        Task<string> response = manager.GenerateResponse("Test question");
+
+        Assert.That(response.IsFaulted, Is.True);
+        StringAssert.Contains("non-empty apiKey", response.Exception.GetBaseException().Message);
+    }
+
+    [UnityTest]
+    public IEnumerator AIRequestsWaitForConfigurationLoading()
+    {
+        AIManager manager = CreateObject("Test AI Manager").AddComponent<AIManager>();
+        TaskCompletionSource<bool> loading = new TaskCompletionSource<bool>();
+        SetField(manager, "apiKeyLoading", loading.Task);
+
+        Task<string> response = manager.GenerateResponse("Test question");
+
+        Assert.That(response.IsCompleted, Is.False);
+        loading.SetCanceled();
+        while (!response.IsCompleted)
+            yield return null;
+        Assert.That(response.IsCanceled, Is.True);
+    }
+
+    [Test]
     public void ResetCaseReplacesCastAndClearsPreviousCaseData()
     {
         Story story = CreateObject("Test Story").AddComponent<Story>();

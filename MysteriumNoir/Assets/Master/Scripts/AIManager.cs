@@ -75,6 +75,7 @@ public class AIManager : MonoBehaviour
 
     private string apiKey;
     private string apiKeyError;
+    private Task apiKeyLoading = Task.CompletedTask;
 
     private void Awake()
     {
@@ -86,7 +87,11 @@ public class AIManager : MonoBehaviour
         }
         Instance = this;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        apiKeyLoading = LoadWebAPIKey();
+#else
         LoadLocalAPIKey();
+#endif
     }
     #endregion
 
@@ -115,10 +120,10 @@ public class AIManager : MonoBehaviour
             return;
         }
 
-        APIKeyClass config;
+        string json;
         try
         {
-            config = JsonUtility.FromJson<APIKeyClass>(File.ReadAllText(path));
+            json = File.ReadAllText(path);
         }
         catch (IOException exception)
         {
@@ -131,6 +136,39 @@ public class AIManager : MonoBehaviour
             apiKeyError = "Access to the OpenAI API key file was denied.";
             Debug.LogException(exception, this);
             return;
+        }
+
+        ApplyAPIKeyConfiguration(json);
+    }
+
+    private async Task LoadWebAPIKey()
+    {
+        string url = Application.streamingAssetsPath.TrimEnd('/') + "/api-key.json";
+        using (UnityWebRequest request = UnityWebRequest.Get(url))
+        {
+            request.timeout = 30;
+            UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+            while (!operation.isDone)
+                await Task.Yield();
+
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                apiKeyError = "Unable to load StreamingAssets/api-key.json (HTTP " +
+                    request.responseCode + "). See the README for WebGL setup.";
+                Debug.LogError(apiKeyError, this);
+                return;
+            }
+
+            ApplyAPIKeyConfiguration(request.downloadHandler.text);
+        }
+    }
+
+    private void ApplyAPIKeyConfiguration(string json)
+    {
+        APIKeyClass config;
+        try
+        {
+            config = JsonUtility.FromJson<APIKeyClass>(json);
         }
         catch (ArgumentException exception)
         {
@@ -160,6 +198,7 @@ public class AIManager : MonoBehaviour
 
     public async Task<string> GenerateResponse(List<ChatMessage> messages)
     {
+        await apiKeyLoading;
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException(apiKeyError ?? "OpenAI API key is not configured.");
 
