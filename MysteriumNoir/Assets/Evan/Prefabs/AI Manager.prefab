@@ -44,5 +44,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 71161995c3a4044f99ed5cbc7e2e6df3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  apiKey: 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
-  model: gpt-6-luna
+  model: gpt-4o-mini
