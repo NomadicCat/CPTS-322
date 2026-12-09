@@ -8118,6 +8118,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 15706356655411297, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
+      propertyPath: investigationFadeDuration
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 194004570868239133, guid: 8de8c6854c33d104087969f795e3f481, type: 3}
       propertyPath: m_Name
       value: GameManager
