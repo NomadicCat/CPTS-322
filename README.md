@@ -4,6 +4,8 @@
 
 At the start of each case, the `Story` component picks one entry from its `Weapons` list and stores it as `Weapon`. Edit the list in the Unity Inspector to change the pool. Blank entries are ignored, and at least one entry is required. The chosen weapon is used in both the generated case and the fallback story.
 
+The default weapon pool includes Knife, Boombox, lead pipe, book, and Wrench. Each case also creates a named victim with an age, gender, personality, and job, separate from the six suspects. The victim is dead, cannot be questioned or accused, and is included in the case and suspects' generated relationships and backstories.
+
 Case and character generation use the OpenAI API. Place an `api-key.json` file containing `{"apiKey":"YOUR_KEY"}` in the `MysteriumNoir` project folder. In the Unity Editor, the repository root is also supported. Both locations are ignored by Git. For a standalone build, put the file beside the executable. Restart Play mode or the game after changing the key. A valid key, network connection, and available API quota are required.
 
 ## Settings
@@ -17,7 +19,9 @@ When moves run out, movement locks and the out-of-moves screen appears. Press En
 
 ## Interrogation and accusation
 
-The launch-generated case and suspects persist between scenes. Interrogation waits for the suspects' knowledge and backstories to finish generating and provides 20 questions per interrogation. If generation fails, the selection screen reports the error. Previous conversations remain visible and are remembered by the suspects.
+The launch-generated case and suspects persist between scenes. Starting investigation or interrogation waits on a Preparing Case screen until the story, suspects' knowledge, and backstories have finished generating, so the case is ready before investigation clues are initialized. If generation fails, the loading screen reports the error; press Enter to return without changing scenes. Interrogation provides 20 questions per interrogation. Previous conversations remain visible and are remembered by the suspects.
+
+After the final question's response finishes, an Out of Questions screen appears in the same style as Out of Moves. Press Enter to continue to accusation.
 
 Use Skip to Accusation at the bottom of interrogation to open the placeholder accusation screen. Choose a suspect to see whether the accusation was correct, or pass to return to investigation for another day with the same case and memories. Correct accusations receive S, A, B, C, D, or F for days 1, 2, 3, 4, 5, or 6 and later, respectively. The grade thresholds are public fields on the GameManager for balancing.
 

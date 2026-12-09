@@ -8,8 +8,9 @@ using Random = UnityEngine.Random;
 public class Story : MonoBehaviour
 {
     public List<Character> characters = new List<Character>();
+    public Character victim;
     public Character killer;
-    public List<string> weapons = new List<string> { "Knife", "Boombox", "lead pipe", "book" };
+    public List<string> weapons = new List<string> { "Knife", "Boombox", "lead pipe", "book", "Wrench" };
     public string weapon;
     public string storyText;
     public Task GenerationTask { get; private set; }
@@ -24,6 +25,9 @@ public class Story : MonoBehaviour
         CaseFile.Reset();
         characters.RemoveAll(character => character == null);
         for(int i = 0; i < 6; i++) characters.Add(CreateCharacter(i));
+        victim = CreateCharacter(characters.Count);
+        victim.isDead = true;
+        victim.gameObject.name = "Victim - " + victim.characterName;
         AssignKiller();
         AssignWeapon();
         GenerationTask = GenerateStory();
@@ -69,6 +73,7 @@ public class Story : MonoBehaviour
         foreach(Character character in characters)
         {
             character.actualStory = storyText;
+            character.victimProfile = BuildVictimProfile();
             knowledgeTasks.Add(character.GenerateKeyInfo(roster));
         }
         await Task.WhenAll(knowledgeTasks);
@@ -92,6 +97,8 @@ public class Story : MonoBehaviour
             Debug.LogError("Story: configure at least one non-blank weapon before generating a case.", this);
             return null;
         }
+        if (victim == null)
+            throw new InvalidOperationException("The case victim has not been initialized.");
 
         List<ChatMessage> messages = new List<ChatMessage>
         {
@@ -99,16 +106,22 @@ public class Story : MonoBehaviour
             new ChatMessage("user",
                 "Write the true account (under 300 words) of a murder involving these suspects:\n" + BuildRoster() +
                 "\nThe murder weapon is \"" + caseWeapon + "\". Name it exactly as written, make it the actual murder weapon, and include a clue tied to it. Do not substitute another weapon." +
+                "\n" + BuildVictimProfile() +
+                "\nUse this exact victim's name; do not invent a different victim. All six suspects knew the victim before the murder. Establish how each suspect knew the victim, using their names, so their later accounts share the same relationships." +
                 "\nThe victim is NOT one of the suspects. Describe the crime and include concrete details a detective could verify: approximate times, places, sounds, objects, and small incidents before and during the crime. Spread the events across different parts of the property (kitchen, garden, upstairs, study, garage, living room, porch, basement) so that people in different places would each have noticed different fragments. Do NOT reveal which suspect is the killer.")
         };
 
         string result = await AIManager.Instance.GenerateResponse(messages);
         if (string.IsNullOrWhiteSpace(result) ||
-            !Regex.IsMatch(result, @"(?<!\w)" + Regex.Escape(caseWeapon) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            !Regex.IsMatch(result, @"(?<!\w)" + Regex.Escape(caseWeapon) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(result, @"(?<!\w)" + Regex.Escape(victim.characterName) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
         {
-            Debug.LogWarning("Story: no usable account included the selected murder weapon. Using the fallback story.", this);
-            result = "A guest was found dead after the lights went out at 9pm. The object found beside the victim was the murder weapon: " + caseWeapon +
+            Debug.LogWarning("Story: no usable account included the selected murder weapon and victim. Using the fallback story.", this);
+            result = victim.characterName + ", a " + victim.singleWordPersonality + " " + victim.job +
+                ", was found dead after the lights went out at 9pm. The object found beside the victim was the murder weapon: " + caseWeapon +
                 ". A window stood open when the lights came back on. Everyone claims they were alone at the time.";
+            foreach (Character character in characters)
+                result += " " + character.characterName + " knew " + victim.characterName + " as a neighbor.";
         }
         storyText = result;
         return storyText;
@@ -123,5 +136,12 @@ public class Story : MonoBehaviour
                       ", " + character.singleWordPersonality + " " + character.job + "\n";
         }
         return roster;
+    }
+
+    private string BuildVictimProfile()
+    {
+        return "The murder victim is " + victim.characterName + ", " + victim.age + ", " + victim.gender +
+            ", a " + victim.singleWordPersonality + " " + victim.job +
+            ". The victim is dead and cannot be questioned or selected as a suspect.";
     }
 }

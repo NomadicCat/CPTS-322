@@ -90,12 +90,18 @@ public class MainMenu : MonoBehaviour
 
     public void StartInvestigation()
     {
-        SceneManager.LoadScene(investigationScene);
+        if (GameManager.Instance == null)
+            new GameObject("GameManager").AddComponent<GameManager>();
+        GameManager.Instance.Investigation = investigationScene;
+        GameManager.Instance.Investigate();
     }
 
     public void StartInterrogation()
     {
-        SceneManager.LoadScene(interrogationScene);
+        if (GameManager.Instance == null)
+            new GameObject("GameManager").AddComponent<GameManager>();
+        GameManager.Instance.Interogation = interrogationScene;
+        GameManager.Instance.Interogate();
     }
 
     public void GoToSettings()

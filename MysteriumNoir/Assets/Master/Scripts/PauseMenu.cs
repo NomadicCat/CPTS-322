@@ -204,7 +204,10 @@ public class PauseMenu : MonoBehaviour
         Resume();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        SceneManager.LoadScene(interrogationScene);
+        if (GameManager.Instance == null)
+            new GameObject("GameManager").AddComponent<GameManager>();
+        GameManager.Instance.Interogation = interrogationScene;
+        GameManager.Instance.Interogate();
     }
 
     private void OnActiveSceneChanged(Scene previous, Scene next)

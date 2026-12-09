@@ -33,6 +33,7 @@ public class ConversationManager : MonoBehaviour
     private bool storyReady;
     private TextMeshProUGUI questionsLabel;
     private int selectedCharacter;
+    public bool CanEndInterrogation => storyReady && questions <= 0 && !isAwaitingResponse;
     #endregion
 
     // START AND UPDATE =====================================================================

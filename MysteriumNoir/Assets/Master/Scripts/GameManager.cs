@@ -36,6 +36,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] public GameObject OutOfMoves;
     [SerializeField] public GameObject OutOfQuestions;
     private bool outOfMovesSetupFailed;
+    private bool outOfQuestionsSetupFailed;
+    private bool loadingScene;
     private enum GameState
     {
         Interogation,
@@ -116,6 +118,7 @@ public class GameManager : MonoBehaviour
     {
         Player = GameObject.Find("Player");
         outOfMovesSetupFailed = false;
+        outOfQuestionsSetupFailed = false;
         ConversationManager = null;
         foreach (GameObject root in scene.GetRootGameObjects())
         {
@@ -149,10 +152,25 @@ public class GameManager : MonoBehaviour
         }
         if (OutOfMoves != null)
             OutOfMoves.SetActive(false);
-        if (OutOfQuestions == null)
+        if (OutOfQuestions == null || OutOfQuestions.scene != scene)
         {
-            OutOfQuestions = GameObject.Find("OutOfQuestions");
+            OutOfQuestions = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child.name == "OutOfQuestions")
+                    {
+                        OutOfQuestions = child.gameObject;
+                        break;
+                    }
+                }
+                if (OutOfQuestions != null)
+                    break;
+            }
         }
+        if (OutOfQuestions != null)
+            OutOfQuestions.SetActive(false);
     }
 
     private void Awake()
@@ -181,23 +199,24 @@ public class GameManager : MonoBehaviour
         player.LockMovement();
         if (OutOfMoves == null && !outOfMovesSetupFailed)
         {
-            OutOfMoves = CreateOutOfMovesMenu();
+            OutOfMoves = CreateTransitionMenu("OutOfMoves", "Out of Moves",
+                "Press Enter to begin interrogation");
             outOfMovesSetupFailed = OutOfMoves == null;
         }
         if (OutOfMoves != null)
             OutOfMoves.SetActive(true);
     }
 
-    private GameObject CreateOutOfMovesMenu()
+    private GameObject CreateTransitionMenu(string objectName, string heading, string instruction)
     {
         RectTransform template = PauseMenu.GetButtonTemplate();
         if (template == null)
         {
-            Debug.LogError("GameManager: cannot create the out-of-moves menu without the menu template.", this);
+            Debug.LogError("GameManager: cannot create " + objectName + " without the menu template.", this);
             return null;
         }
 
-        GameObject overlay = new GameObject("OutOfMoves", typeof(RectTransform), typeof(Canvas),
+        GameObject overlay = new GameObject(objectName, typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = overlay.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -216,8 +235,8 @@ public class GameManager : MonoBehaviour
         background.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.88f);
 
         TextMeshProUGUI title = Instantiate(template.Find("Text (TMP)").GetComponent<TextMeshProUGUI>(), overlay.transform);
-        title.name = "Out of Moves Title";
-        title.text = "Out of Moves";
+        title.name = objectName + " Title";
+        title.text = heading;
         title.fontSize = 80;
         title.enableAutoSizing = false;
         title.raycastTarget = false;
@@ -226,8 +245,8 @@ public class GameManager : MonoBehaviour
         title.rectTransform.sizeDelta = new Vector2(900, 120);
 
         TextMeshProUGUI hint = Instantiate(title, overlay.transform);
-        hint.name = "Out of Moves Hint";
-        hint.text = "Press Enter to begin interrogation";
+        hint.name = objectName + " Hint";
+        hint.text = instruction;
         hint.fontSize = 36;
         hint.rectTransform.anchoredPosition = new Vector2(0, -20);
         return overlay;
@@ -264,6 +283,8 @@ public class GameManager : MonoBehaviour
 
     private void LoadScene(string sceneName, GameState state, bool nextDay = false)
     {
+        if (loadingScene)
+            return;
         if (string.IsNullOrWhiteSpace(sceneName))
         {
             Debug.LogError("GameManager: no scene is configured for " + state + ".", this);
@@ -275,16 +296,82 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        StartCoroutine(LoadPreparedScene(sceneName, state, nextDay));
+    }
+
+    private IEnumerator LoadPreparedScene(string sceneName, GameState state, bool nextDay)
+    {
+        if (CaseStory == null || CaseStory.GenerationTask == null)
+        {
+            Debug.LogError("GameManager: the case has not been initialized.", this);
+            yield break;
+        }
+
+        loadingScene = true;
+        Scene sourceScene = SceneManager.GetActiveScene();
+        System.Threading.Tasks.Task generation = CaseStory.GenerationTask;
+        GameObject loading = null;
+        if (!generation.IsCompleted || generation.IsFaulted || generation.IsCanceled)
+        {
+            loading = CreateTransitionMenu("CaseLoading", "Preparing Case",
+                "Loading story and characters...");
+            if (loading == null)
+            {
+                loadingScene = false;
+                yield break;
+            }
+            loading.GetComponent<Canvas>().sortingOrder = 600;
+        }
+        while (!generation.IsCompleted && SceneManager.GetActiveScene() == sourceScene)
+            yield return null;
+
+        if (SceneManager.GetActiveScene() != sourceScene)
+        {
+            if (loading != null)
+                Destroy(loading);
+            loadingScene = false;
+            yield break;
+        }
+
+        if (generation.IsFaulted || generation.IsCanceled)
+        {
+            string error = generation.IsFaulted
+                ? generation.Exception.GetBaseException().Message
+                : "Case generation was canceled.";
+            if (generation.IsFaulted)
+                Debug.LogException(generation.Exception, this);
+            else
+                Debug.LogError("GameManager: " + error, this);
+            loading.transform.Find("CaseLoading Title").GetComponent<TextMeshProUGUI>().text = "Case Loading Failed";
+            TextMeshProUGUI hint = loading.transform.Find("CaseLoading Hint").GetComponent<TextMeshProUGUI>();
+            hint.text = error + "\nPress Enter to return";
+            hint.rectTransform.sizeDelta = new Vector2(1400, 240);
+            do
+            {
+                yield return null;
+            }
+            while (SceneManager.GetActiveScene() == sourceScene &&
+                (PauseMenu.InputBlocked ||
+                (!Input.GetKeyDown(KeyCode.Return) && !Input.GetKeyDown(KeyCode.KeypadEnter))));
+            if (loading != null)
+                Destroy(loading);
+            loadingScene = false;
+            yield break;
+        }
+
+        if (loading != null)
+            Destroy(loading);
         currentState = state;
         if (nextDay)
             DayCycle++;
         SceneManager.LoadScene(sceneName);
+        loadingScene = false;
     }
 
     // Update is called once per frame
     void Update()
     {
-        if (PauseMenu.InputBlocked)
+        if (PauseMenu.InputBlocked || loadingScene)
             return;
 
         Player player = Player != null ? Player.GetComponent<Player>() : null;
@@ -293,12 +380,20 @@ public class GameManager : MonoBehaviour
             if (OutOfMoves == null || !OutOfMoves.activeSelf)
                 ShowOutOfMoves(player);
         }
-        else if (ConversationManager != null && ConversationManager.questions <= 0 && OutOfQuestions != null)
+        else if (ConversationManager != null && ConversationManager.CanEndInterrogation)
         {
-            OutOfQuestions.SetActive(true);
-            if (Player != null)
+            if (OutOfQuestions == null && !outOfQuestionsSetupFailed)
             {
-                Player.SetActive(false);
+                OutOfQuestions = CreateTransitionMenu("OutOfQuestions", "Out of Questions",
+                    "Press Enter to begin accusation");
+                outOfQuestionsSetupFailed = OutOfQuestions == null;
+                if (OutOfQuestions != null)
+                    return;
+            }
+            if (OutOfQuestions != null && !OutOfQuestions.activeSelf)
+            {
+                OutOfQuestions.SetActive(true);
+                return;
             }
         }
 
@@ -314,7 +409,6 @@ public class GameManager : MonoBehaviour
         }
         if (OutOfQuestions != null && OutOfQuestions.activeSelf)
         {
-            OutOfQuestions.SetActive(false);
             Accuse();
         }
     }
