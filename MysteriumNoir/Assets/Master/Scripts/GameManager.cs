@@ -112,6 +112,9 @@ public class GameManager : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        if (PauseMenu.InputBlocked)
+            return;
+
         Player player = Player != null ? Player.GetComponent<Player>() : null;
         if (player != null && player.GetMoveCount() <= 0 && OutOfMoves != null)
         {

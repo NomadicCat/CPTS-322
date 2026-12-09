@@ -57,7 +57,7 @@ public class Story : MonoBehaviour
     private async void GenerateStory()
     {
         storyText = await GenerateStoryText();
-        if (string.IsNullOrEmpty(storyText)) return;
+        if (this == null || string.IsNullOrEmpty(storyText)) return;
 
         string roster = BuildRoster();
         List<Task> knowledgeTasks = new List<Task>();
@@ -67,6 +67,8 @@ public class Story : MonoBehaviour
             knowledgeTasks.Add(character.GenerateKeyInfo(roster));
         }
         await Task.WhenAll(knowledgeTasks);
+
+        if (this == null) return;
 
         foreach(Character character in characters) character.GenerateBackStory();
     }

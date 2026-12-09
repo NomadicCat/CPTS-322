@@ -84,7 +84,7 @@ public class Character : MonoBehaviour
     {
         ApplyQuestionStress(question);
         string response = await sendToAI(question);
-        if (!string.IsNullOrEmpty(response)) RecordTestimony(question, response);
+        if (this != null && !string.IsNullOrEmpty(response)) RecordTestimony(question, response);
         return response;
     }
 
@@ -109,6 +109,9 @@ public class Character : MonoBehaviour
             "Given what you actually know and whether you are the killer, judge your own answer. " +
             "Reply with exactly one word: TRUTH if it was honest, LIE if you deliberately deceived the detective, " +
             "or SPECULATION if you improvised beyond what you actually know.", false);
+
+        if (this == null)
+            return;
 
         bool isLie = false;
         bool isSpeculation = false;

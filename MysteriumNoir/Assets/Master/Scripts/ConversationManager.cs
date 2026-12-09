@@ -50,6 +50,9 @@ public class ConversationManager : MonoBehaviour
 
     private void Update()
     {
+        if (PauseMenu.InputBlocked)
+            return;
+
         if(Input.GetKeyDown(KeyCode.Return) && 
             conversationMenu.activeInHierarchy &&  
             !String.IsNullOrWhiteSpace(inputField.text))
@@ -147,6 +150,9 @@ public class ConversationManager : MonoBehaviour
         string response = hasCharacter
             ? await character.AnswerDetective(input)
             : await AIManager.Instance.GenerateResponse(input);
+
+        if (this == null || message == null)
+            return;
 
         message.text = speaker + ": " + response;
         message.fontStyle = FontStyles.Normal;

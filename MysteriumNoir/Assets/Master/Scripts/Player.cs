@@ -2,9 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public enum PlayerMovementType
 {
@@ -53,6 +51,7 @@ public class Player : MonoBehaviour
     [SerializeField] private TextMeshProUGUI message;
 
     private int moveCount;
+    private float wasdMoveTimer;
     private float lookX;
     private float lookY;
     private float cameraBob;
@@ -77,15 +76,14 @@ public class Player : MonoBehaviour
 
     private void Update()
     {
+        if (PauseMenu.InputBlocked)
+            return;
+
+        if (movementType == PlayerMovementType.WASD)
+            SpendWASDMoves(Time.deltaTime);
+
         message.text = "";
         moveCounter.text = "Moves Remaining: " + moveCount;
-
-        if(Input.GetKeyDown(KeyCode.Escape)) 
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            SceneManager.LoadScene("menu-main");
-        }
 
         // CAMERA ===============================================================================
         #region Camera
@@ -198,6 +196,17 @@ public class Player : MonoBehaviour
 
         #endregion
 
+    }
+
+    private void SpendWASDMoves(float elapsed)
+    {
+        if (moveCount <= 0)
+            return;
+
+        wasdMoveTimer += elapsed;
+        int movesSpent = Mathf.Min(moveCount, Mathf.FloorToInt(wasdMoveTimer));
+        moveCount -= movesSpent;
+        wasdMoveTimer -= movesSpent;
     }
     
 }
