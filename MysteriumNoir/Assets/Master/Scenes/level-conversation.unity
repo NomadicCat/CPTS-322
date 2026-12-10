@@ -1065,7 +1065,7 @@ MonoBehaviour:
   inputField: {fileID: 1001959061}
   story: {fileID: 0}
   statusLabel: {fileID: 1765319311856991908}
-  questions: 20
+  questions: 5
 --- !u!1 &760463724
 GameObject:
   m_ObjectHideFlags: 0
