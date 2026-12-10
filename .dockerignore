@@ -5,3 +5,8 @@ Logs/
 UserSettings/
 .vs/
 .git/
+**/api-key.json
+**/.dev.vars*
+**/.env*
+**/node_modules/
+ai-proxy/

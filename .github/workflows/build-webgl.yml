@@ -1,4 +1,4 @@
-name: Build WebGL with API key
+name: Build secure WebGL
 
 on:
   workflow_dispatch:
@@ -16,9 +16,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Check required secrets
+      - name: Check build configuration
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AI_PROXY_URL: ${{ vars.AI_PROXY_URL }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -26,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($name in @('OPENAI_API_KEY', 'UNITY_EMAIL', 'UNITY_PASSWORD')) {
+          foreach ($name in @('UNITY_EMAIL', 'UNITY_PASSWORD')) {
             if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
               throw "Required GitHub Actions secret is missing: $name"
             }
@@ -34,6 +35,15 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:UNITY_LICENSE) -and
               [string]::IsNullOrWhiteSpace($env:UNITY_SERIAL)) {
             throw 'Configure UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro). See README.'
+          }
+          $uri = $null
+          if (-not [Uri]::TryCreate($env:AI_PROXY_URL, [UriKind]::Absolute, [ref]$uri) -or
+              $uri.Scheme -ne 'https' -or $uri.AbsolutePath -ne '/' -or
+              $uri.UserInfo -or $uri.Query -or $uri.Fragment) {
+            throw 'Set the AI_PROXY_URL repository variable to the HTTPS backend origin.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:TURNSTILE_SITE_KEY)) {
+            throw 'Set the public TURNSTILE_SITE_KEY repository variable.'
           }
 
       - name: Build WebGL
@@ -50,9 +60,10 @@ jobs:
           buildName: MysteriumNoir
           runAsHostUser: true
 
-      - name: Inject API key into build output
+      - name: Write public backend configuration
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AI_PROXY_URL: ${{ vars.AI_PROXY_URL }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -60,28 +71,22 @@ jobs:
           if (-not (Test-Path -LiteralPath (Join-Path $output 'index.html') -PathType Leaf)) {
             throw 'WebGL build output was not found.'
           }
-          if ([string]::IsNullOrWhiteSpace($env:OPENAI_API_KEY)) {
-            throw 'OPENAI_API_KEY is missing.'
+          if (Get-ChildItem -LiteralPath $output -Recurse -File -Filter 'api-key.json') {
+            throw 'Refusing to publish a WebGL build containing api-key.json.'
           }
           $streamingAssets = Join-Path $output 'StreamingAssets'
           New-Item -ItemType Directory -Path $streamingAssets -Force | Out-Null
-          $json = @{ apiKey = $env:OPENAI_API_KEY.Trim() } | ConvertTo-Json -Compress
-          [IO.File]::WriteAllText((Join-Path $streamingAssets 'api-key.json'), $json,
+          $json = @{
+            proxyUrl = $env:AI_PROXY_URL.Trim().TrimEnd('/')
+            turnstileSiteKey = $env:TURNSTILE_SITE_KEY.Trim()
+          } | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText((Join-Path $streamingAssets 'ai-config.json'), $json,
             [Text.UTF8Encoding]::new($false))
 
-      - name: Upload WebGL build (contains API key)
+      - name: Upload secret-free WebGL build
         uses: actions/upload-artifact@v4
         with:
           name: MysteriumNoir-WebGL
           path: build/WebGL
           retention-days: 1
           if-no-files-found: error
-
-      - name: Remove injected key from runner
-        if: always()
-        shell: pwsh
-        run: |
-          $keyFile = Join-Path $env:GITHUB_WORKSPACE 'build/WebGL/StreamingAssets/api-key.json'
-          if (Test-Path -LiteralPath $keyFile) {
-            Remove-Item -LiteralPath $keyFile -Force
-          }

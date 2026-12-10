@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -76,6 +77,12 @@ public class AIManager : MonoBehaviour
     private string apiKey;
     private string apiKeyError;
     private Task apiKeyLoading = Task.CompletedTask;
+    private string proxyUrl;
+    private string turnstileSiteKey;
+    private string proxySessionToken;
+    private DateTime proxySessionExpires;
+    private Task proxySessionLoading;
+    private TaskCompletionSource<WebSession> webSessionCompletion;
 
     private void Awake()
     {
@@ -88,7 +95,7 @@ public class AIManager : MonoBehaviour
         Instance = this;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        apiKeyLoading = LoadWebAPIKey();
+        apiKeyLoading = LoadWebConfiguration();
 #else
         LoadLocalAPIKey();
 #endif
@@ -141,9 +148,30 @@ public class AIManager : MonoBehaviour
         ApplyAPIKeyConfiguration(json);
     }
 
-    private async Task LoadWebAPIKey()
+    [Serializable]
+    private class WebConfiguration
     {
-        string url = Application.streamingAssetsPath.TrimEnd('/') + "/api-key.json";
+        public string proxyUrl;
+        public string turnstileSiteKey;
+    }
+
+    [Serializable]
+    private class WebSession
+    {
+        public string sessionToken;
+        public int expiresIn;
+        public string error;
+    }
+
+    [Serializable]
+    private class ProxyChatRequest
+    {
+        public ChatMessage[] messages;
+    }
+
+    private async Task LoadWebConfiguration()
+    {
+        string url = Application.streamingAssetsPath.TrimEnd('/') + "/ai-config.json";
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
             request.timeout = 30;
@@ -153,15 +181,124 @@ public class AIManager : MonoBehaviour
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                apiKeyError = "Unable to load StreamingAssets/api-key.json (HTTP " +
+                apiKeyError = "Unable to load StreamingAssets/ai-config.json (HTTP " +
                     request.responseCode + "). See the README for WebGL setup.";
                 Debug.LogError(apiKeyError, this);
                 return;
             }
 
-            ApplyAPIKeyConfiguration(request.downloadHandler.text);
+            ApplyWebConfiguration(request.downloadHandler.text);
         }
     }
+
+    private void ApplyWebConfiguration(string json)
+    {
+        WebConfiguration config;
+        try
+        {
+            config = JsonUtility.FromJson<WebConfiguration>(json);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidOperationException("The public WebGL AI configuration is not valid JSON.", exception);
+        }
+
+        if (config == null || !Uri.TryCreate(config.proxyUrl, UriKind.Absolute, out Uri uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) ||
+            uri.AbsolutePath != "/" || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment) ||
+            string.IsNullOrWhiteSpace(config.turnstileSiteKey))
+            throw new InvalidOperationException("Configure an HTTPS proxy origin and public Turnstile site key in ai-config.json.");
+
+        proxyUrl = uri.GetLeftPart(UriPartial.Authority);
+        turnstileSiteKey = config.turnstileSiteKey.Trim();
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnWebSession(string json)
+    {
+        if (webSessionCompletion == null)
+            return;
+        try
+        {
+            webSessionCompletion.TrySetResult(JsonUtility.FromJson<WebSession>(json));
+        }
+        catch (ArgumentException exception)
+        {
+            webSessionCompletion.TrySetException(new InvalidOperationException("Invalid player verification response.", exception));
+        }
+    }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")]
+    private static extern void MysteriumVerifyPlayer(string objectName, string proxyUrl, string siteKey);
+
+    private async Task EnsureWebSession()
+    {
+        if (!string.IsNullOrEmpty(proxySessionToken) && DateTime.UtcNow < proxySessionExpires)
+            return;
+        if (proxySessionLoading == null || proxySessionLoading.IsCompleted)
+            proxySessionLoading = VerifyWebPlayer();
+        await proxySessionLoading;
+    }
+
+    private async Task VerifyWebPlayer()
+    {
+        webSessionCompletion = new TaskCompletionSource<WebSession>();
+        try
+        {
+            MysteriumVerifyPlayer(gameObject.name, proxyUrl, turnstileSiteKey);
+            DateTime deadline = DateTime.UtcNow.AddMinutes(3);
+            while (!webSessionCompletion.Task.IsCompleted && DateTime.UtcNow < deadline)
+                await Task.Yield();
+            if (!webSessionCompletion.Task.IsCompleted)
+                throw new InvalidOperationException("Player verification timed out. Start the case again to retry.");
+            WebSession session = await webSessionCompletion.Task;
+            if (session == null || !string.IsNullOrEmpty(session.error) ||
+                string.IsNullOrWhiteSpace(session.sessionToken) || session.expiresIn < 60 || session.expiresIn > 3600)
+                throw new InvalidOperationException(session?.error ?? "Player verification did not provide a valid session.");
+            proxySessionToken = session.sessionToken;
+            proxySessionExpires = DateTime.UtcNow.AddSeconds(session.expiresIn - 30);
+        }
+        finally
+        {
+            webSessionCompletion = null;
+        }
+    }
+
+    private async Task<string> GenerateWebResponse(List<ChatMessage> messages)
+    {
+        if (string.IsNullOrWhiteSpace(proxyUrl))
+            throw new InvalidOperationException(apiKeyError ?? "The WebGL AI backend is not configured.");
+        await EnsureWebSession();
+        string json = JsonUtility.ToJson(new ProxyChatRequest { messages = messages.ToArray() });
+        using (UnityWebRequest request = new UnityWebRequest(proxyUrl + "/chat", UnityWebRequest.kHttpVerbPOST))
+        {
+            request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.timeout = 65;
+            request.SetRequestHeader("Content-Type", "application/json");
+            request.SetRequestHeader("Authorization", "Bearer " + proxySessionToken);
+            UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+            while (!operation.isDone)
+                await Task.Yield();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                if (request.responseCode == 401)
+                {
+                    proxySessionToken = null;
+                    throw new InvalidOperationException("Player verification expired. Start the case again to verify.");
+                }
+                if (request.responseCode == 429)
+                    throw new InvalidOperationException("The game's AI is busy or its usage allowance has been reached. Try again later.");
+                if (request.responseCode == 413)
+                    throw new InvalidOperationException("The conversation is too long. Start a new case.");
+                throw new InvalidOperationException("The game's AI backend could not complete the request (HTTP " +
+                    request.responseCode + "). Contact the publisher if this continues.");
+            }
+            return ReadResponse(request.downloadHandler.text);
+        }
+    }
+#endif
 
     private void ApplyAPIKeyConfiguration(string json)
     {
@@ -199,6 +336,9 @@ public class AIManager : MonoBehaviour
     public async Task<string> GenerateResponse(List<ChatMessage> messages)
     {
         await apiKeyLoading;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        return await GenerateWebResponse(messages);
+#else
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException(apiKeyError ?? "OpenAI API key is not configured.");
 
@@ -208,7 +348,7 @@ public class AIManager : MonoBehaviour
         byte[] body = Encoding.UTF8.GetBytes(json);
 
         using (UnityWebRequest request = new UnityWebRequest(
-            "https://api.openai.com/v1/chat/completions", 
+            "https://api.openai.com/v1/chat/completions",
             UnityWebRequest.kHttpVerbPOST))
         {
             request.uploadHandler = new UploadHandlerRaw(body);
@@ -232,25 +372,28 @@ public class AIManager : MonoBehaviour
                 throw new InvalidOperationException("OpenAI request failed (HTTP " + request.responseCode + "): " + request.error);
             }
 
-            ChatCompletionResponse response;
-            try
-            {
-                response = JsonUtility.FromJson<ChatCompletionResponse>(request.downloadHandler.text);
-            }
-            catch (ArgumentException exception)
-            {
-                throw new InvalidOperationException("OpenAI returned malformed JSON.", exception);
-            }
-
-            if (response == null || response.choices == null || response.choices.Length == 0 ||
-                response.choices[0] == null || response.choices[0].message == null ||
-                string.IsNullOrWhiteSpace(response.choices[0].message.content))
-            {
-                throw new InvalidOperationException("OpenAI returned an empty or invalid response.");
-            }
-
-            return response.choices[0].message.content.Trim();
+            return ReadResponse(request.downloadHandler.text);
         }
+#endif
+    }
+
+    private static string ReadResponse(string json)
+    {
+        ChatCompletionResponse response;
+        try
+        {
+            response = JsonUtility.FromJson<ChatCompletionResponse>(json);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidOperationException("The AI service returned malformed JSON.", exception);
+        }
+
+        if (response == null || response.choices == null || response.choices.Length == 0 ||
+            response.choices[0] == null || response.choices[0].message == null ||
+            string.IsNullOrWhiteSpace(response.choices[0].message.content))
+            throw new InvalidOperationException("The AI service returned an empty or invalid response.");
+        return response.choices[0].message.content.Trim();
     }
     #endregion
 }

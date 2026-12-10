@@ -39,6 +39,35 @@ public class CaseTransitionTests
             .GetValue(manager), Is.EqualTo("example-value"));
     }
 
+    [TestCase("http://proxy.example")]
+    [TestCase("https://proxy.example/chat")]
+    [TestCase("https://user:password@proxy.example")]
+    [TestCase("https://proxy.example/?key=value")]
+    public void WebGLConfigurationRejectsUnsafeProxyAddresses(string url)
+    {
+        AIManager manager = CreateObject("Test AI Manager").AddComponent<AIManager>();
+
+        TargetInvocationException error = Assert.Throws<TargetInvocationException>(() =>
+            Invoke(manager, "ApplyWebConfiguration",
+                "{\"proxyUrl\":\"" + url + "\",\"turnstileSiteKey\":\"public-site-key\"}"));
+
+        Assert.That(error.InnerException, Is.TypeOf<InvalidOperationException>());
+    }
+
+    [Test]
+    public void WebGLConfigurationUsesOnlyPublicProxySettings()
+    {
+        AIManager manager = CreateObject("Test AI Manager").AddComponent<AIManager>();
+
+        Invoke(manager, "ApplyWebConfiguration",
+            "{\"proxyUrl\":\"https://proxy.example/\",\"turnstileSiteKey\":\" public-site-key \"}");
+
+        Assert.That(typeof(AIManager).GetField("proxyUrl", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(manager), Is.EqualTo("https://proxy.example"));
+        Assert.That(typeof(AIManager).GetField("turnstileSiteKey", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(manager), Is.EqualTo("public-site-key"));
+    }
+
     [TestCase("{}")]
     [TestCase("{\"apiKey\":\" \"}")]
     public void MissingAPIKeyFailsBeforeSendingAnAIRequest(string json)

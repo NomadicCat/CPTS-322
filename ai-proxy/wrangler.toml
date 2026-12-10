@@ -1,0 +1,17 @@
+name = "mysterium-noir-ai"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Set the exact Origin of the hosted game's iframe, not the itch.io listing page.
+ALLOWED_ORIGINS = "https://replace-with-your-game-frame-origin.invalid"
+ENABLED = "false"
+
+[[durable_objects.bindings]]
+name = "AI_QUOTA"
+class_name = "AIQuota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AIQuota"]
