@@ -1,0 +1,87 @@
+name: Build WebGL with API key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Check required secrets
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('OPENAI_API_KEY', 'UNITY_EMAIL', 'UNITY_PASSWORD')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Required GitHub Actions secret is missing: $name"
+            }
+          }
+          if ([string]::IsNullOrWhiteSpace($env:UNITY_LICENSE) -and
+              [string]::IsNullOrWhiteSpace($env:UNITY_SERIAL)) {
+            throw 'Configure UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro). See README.'
+          }
+
+      - name: Build WebGL
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: MysteriumNoir
+          targetPlatform: WebGL
+          buildsPath: build
+          buildName: MysteriumNoir
+          runAsHostUser: true
+
+      - name: Inject API key into build output
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:GITHUB_WORKSPACE 'build/WebGL'
+          if (-not (Test-Path -LiteralPath (Join-Path $output 'index.html') -PathType Leaf)) {
+            throw 'WebGL build output was not found.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:OPENAI_API_KEY)) {
+            throw 'OPENAI_API_KEY is missing.'
+          }
+          $streamingAssets = Join-Path $output 'StreamingAssets'
+          New-Item -ItemType Directory -Path $streamingAssets -Force | Out-Null
+          $json = @{ apiKey = $env:OPENAI_API_KEY.Trim() } | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText((Join-Path $streamingAssets 'api-key.json'), $json,
+            [Text.UTF8Encoding]::new($false))
+
+      - name: Upload WebGL build (contains API key)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MysteriumNoir-WebGL
+          path: build/WebGL
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Remove injected key from runner
+        if: always()
+        shell: pwsh
+        run: |
+          $keyFile = Join-Path $env:GITHUB_WORKSPACE 'build/WebGL/StreamingAssets/api-key.json'
+          if (Test-Path -LiteralPath $keyFile) {
+            Remove-Item -LiteralPath $keyFile -Force
+          }

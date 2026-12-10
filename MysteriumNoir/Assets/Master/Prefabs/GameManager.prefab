@@ -46,12 +46,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 77153cd5e78416346a98e5ffcf96d667, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Interogation:
-    m_Handle: 0
-  Investigation:
-    m_Handle: 0
-  Accusation:
-    m_Handle: 0
+  Interogation: level-conversation
+  Investigation: Appartments
+  Accusation: level-accusation
   Player: {fileID: 0}
   ConversationManager: {fileID: 0}
   OutOfMoves: {fileID: 0}
@@ -63,7 +60,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 194004570868239133}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: db76307d02346874f81a97750583b76d, type: 3}
   m_Name: 

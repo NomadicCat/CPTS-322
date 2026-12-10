@@ -34,7 +34,7 @@ public class ButtonEffects : MonoBehaviour
 
     private void Update()
     {
-        scale = Mathf.Lerp(scale, targetScale, Time.deltaTime * scaleSpeed);
+        scale = Mathf.Lerp(scale, targetScale, Time.unscaledDeltaTime * scaleSpeed);
         transform.localScale = new Vector3(scale, scale, scale);
     }
 

@@ -10,6 +10,7 @@ public class Character : MonoBehaviour
     public string characterName;
     public int age;
     public string gender;
+    public string familyBackground;
     public string singleWordPersonality;
 
     [Range(0f, 10f)]
@@ -41,6 +42,8 @@ public class Character : MonoBehaviour
     //TODO
     public string job;
     public bool isKiller;
+    public bool isDead;
+    public string victimProfile;
     public string actualStory;
     public int faceSeed;
     #endregion
@@ -51,6 +54,9 @@ public class Character : MonoBehaviour
     //Set remember to false for one-off setup prompts that shouldn't enter memory.
     public async Task<string> sendToAI(string text, bool remember = true)
     {
+        if (isDead)
+            throw new System.InvalidOperationException("The victim is dead and cannot be interacted with.");
+
         List<ChatMessage> messages = new List<ChatMessage>();
         if (!string.IsNullOrEmpty(AIArchetype))
         {
@@ -84,7 +90,7 @@ public class Character : MonoBehaviour
     {
         ApplyQuestionStress(question);
         string response = await sendToAI(question);
-        if (!string.IsNullOrEmpty(response)) RecordTestimony(question, response);
+        if (this != null && !string.IsNullOrEmpty(response)) RecordTestimony(question, response);
         return response;
     }
 
@@ -104,11 +110,23 @@ public class Character : MonoBehaviour
     //they are the killer), so the player never sees the classification.
     private async void RecordTestimony(string question, string response)
     {
-        string verdict = await sendToAI(
-            "The detective asked you: \"" + question + "\" and you answered: \"" + response + "\". " +
-            "Given what you actually know and whether you are the killer, judge your own answer. " +
-            "Reply with exactly one word: TRUTH if it was honest, LIE if you deliberately deceived the detective, " +
-            "or SPECULATION if you improvised beyond what you actually know.", false);
+        string verdict;
+        try
+        {
+            verdict = await sendToAI(
+                "The detective asked you: \"" + question + "\" and you answered: \"" + response + "\". " +
+                "Given what you actually know and whether you are the killer, judge your own answer. " +
+                "Reply with exactly one word: TRUTH if it was honest, LIE if you deliberately deceived the detective, " +
+                "or SPECULATION if you improvised beyond what you actually know.", false);
+        }
+        catch (System.InvalidOperationException exception)
+        {
+            Debug.LogException(exception, this);
+            return;
+        }
+
+        if (this == null)
+            return;
 
         bool isLie = false;
         bool isSpeculation = false;
@@ -134,22 +152,48 @@ public class Character : MonoBehaviour
     
     public List<ChatMessage> memory = new List<ChatMessage>();
 
-    //Pools of modern names and jobs. A character can only take a name or job
-    //that no other existing character is already using.
-    private static readonly string[] firstNames =
+    private sealed class NamePool
     {
-        "Liam", "Noah", "Oliver", "Elijah", "Mateo", "Lucas", "Levi", "Asher",
-        "James", "Leo", "Grayson", "Ethan", "Jackson", "Aiden", "Mason", "Carter",
-        "Olivia", "Emma", "Charlotte", "Amelia", "Sophia", "Isabella", "Ava",
-        "Mia", "Luna", "Harper", "Camila", "Gianna", "Evelyn", "Nora", "Zoe", "Layla"
-    };
+        public readonly string Background;
+        public readonly string[] MaleNames;
+        public readonly string[] FemaleNames;
+        public readonly string[] Surnames;
 
-    private static readonly string[] lastNames =
+        public NamePool(string background, string[] maleNames, string[] femaleNames, string[] surnames)
+        {
+            Background = background;
+            MaleNames = maleNames;
+            FemaleNames = femaleNames;
+            Surnames = surnames;
+        }
+    }
+
+    private static readonly NamePool[] namePools =
     {
-        "Smith", "Johnson", "Brown", "Garcia", "Miller", "Davis", "Rodriguez",
-        "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson",
-        "Thomas", "Taylor", "Moore", "Jackson", "Martin", "Lee", "Walker",
-        "Hall", "Young", "King", "Wright", "Scott", "Green", "Baker", "Adams"
+        new NamePool("English-speaking family",
+            new[] { "James", "Daniel", "Oliver", "Henry", "Thomas", "Ethan", "William", "Samuel" },
+            new[] { "Emma", "Charlotte", "Amelia", "Grace", "Evelyn", "Nora", "Alice", "Hannah" },
+            new[] { "Smith", "Brown", "Taylor", "Wilson", "Walker", "Wright", "Baker", "Adams" }),
+        new NamePool("Spanish-speaking family",
+            new[] { "Mateo", "Diego", "Javier", "Rafael", "Andres", "Miguel", "Emilio", "Gabriel" },
+            new[] { "Camila", "Sofia", "Lucia", "Valeria", "Elena", "Carmen", "Marisol", "Isabel" },
+            new[] { "Garcia", "Rodriguez", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Rivera", "Morales" }),
+        new NamePool("Italian-speaking family",
+            new[] { "Luca", "Matteo", "Marco", "Antonio", "Paolo", "Dante", "Carlo", "Enzo" },
+            new[] { "Gianna", "Giulia", "Francesca", "Chiara", "Lucia", "Alessia", "Elena", "Rosa" },
+            new[] { "Rossi", "Russo", "Romano", "Moretti", "Conti", "Ricci", "Marino", "Greco" }),
+        new NamePool("Arabic-speaking family",
+            new[] { "Omar", "Karim", "Samir", "Tariq", "Yusuf", "Nabil", "Hassan", "Khalid" },
+            new[] { "Amira", "Layla", "Nadia", "Salma", "Mariam", "Yasmin", "Hana", "Dalia" },
+            new[] { "Haddad", "Nasser", "Saleh", "Khalil", "Mansour", "Farah", "Salim", "Darwish" }),
+        new NamePool("Korean-speaking family",
+            new[] { "Min-jun", "Ji-hoon", "Hyun-woo", "Jun-seo", "Dong-hyun", "Tae-hyun", "Seung-ho", "Joon-ho" },
+            new[] { "Seo-yeon", "Ji-eun", "Su-jin", "Hye-jin", "Min-ji", "Eun-ji", "Soo-yeon", "Ye-jin" },
+            new[] { "Kim", "Lee", "Park", "Choi", "Jung", "Kang", "Yoon", "Han" }),
+        new NamePool("Yoruba-speaking family",
+            new[] { "Babajide", "Babatunde", "Babafemi", "Babajimi", "Babatola", "Babatunji", "Babatomiwa", "Babajuwon" },
+            new[] { "Morenike", "Yejide", "Yetunde", "Iyetunde", "Iyabo", "Adebimpe", "Folasade", "Yewande" },
+            new[] { "Adeyemi", "Adebayo", "Ogunleye", "Afolayan", "Fashola", "Akintola", "Olawale", "Soyinka" })
     };
 
     private static readonly string[] jobs =
@@ -186,6 +230,14 @@ public class Character : MonoBehaviour
     private static readonly HashSet<string> usedNames = new HashSet<string>();
     private static readonly HashSet<string> usedJobs = new HashSet<string>();
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ResetIdentityPools()
+    {
+        usedNames.Clear();
+        usedJobs.Clear();
+        usedVantagePoints.Clear();
+    }
+
     //Runs when the component is added or the scene loads. Picks a unique
     //name and job. The Story triggers AI generation of this character's
     //knowledge and backstory once the story exists.
@@ -208,8 +260,11 @@ public class Character : MonoBehaviour
 
     private void GenerateIdentity()
     {
-        characterName = PickUniqueName();
-        gender = Random.value < 0.5f ? "Male" : "Female";
+        bool isMale = Random.value < 0.5f;
+        gender = isMale ? "Male" : "Female";
+        NamePool namePool = namePools[Random.Range(0, namePools.Length)];
+        familyBackground = namePool.Background;
+        characterName = PickUniqueName(isMale ? namePool.MaleNames : namePool.FemaleNames, namePool.Surnames);
         age = Random.Range(18, 81);
         job = PickUniqueJob();
         singleWordPersonality = personalities[Random.Range(0, personalities.Length)];
@@ -220,7 +275,7 @@ public class Character : MonoBehaviour
         BuildAIArchetype();
     }
 
-    private static string PickUniqueName()
+    private string PickUniqueName(string[] firstNames, string[] lastNames)
     {
         //Try random combinations first; fall back to a full scan if the pool
         //is nearly exhausted so we never loop forever.
@@ -238,6 +293,7 @@ public class Character : MonoBehaviour
                 if (usedNames.Add(candidate)) return candidate;
             }
         }
+        Debug.LogWarning("Character: the name pool is exhausted for " + gender + " characters (background: " + familyBackground + ").", this);
         string fallback = "Character " + usedNames.Count;
         usedNames.Add(fallback);
         return fallback;
@@ -289,10 +345,15 @@ public class Character : MonoBehaviour
                 "\n\nYou did NOT commit the murder and do not know who did. Around the time of the events you were " + vantagePoint + ". List 5-7 things you personally know, but ONLY things you could plausibly have seen, heard, or noticed from that spot and while doing that activity - muffled sounds through walls, glimpses through doorways or windows, people passing by, things out of place you stumbled on later. Do NOT copy details from the account that you could not have perceived from where you were, and never place yourself anywhere else. Also include things you know about your neighbors (habits, grudges, recent odd behavior). You only saw fragments - never the murder itself - and some of what you noticed may be irrelevant or misleading." +
                 "\nThe people involved:\n" + roster;
         }
-        prompt += "\nFormat every line as either 'CLUE: ...' for things you saw, heard, or will claim, or 'NEIGHBOR: <name> - ...' for knowledge about another person. No other text.";
+        prompt += "\n" + victimProfile +
+            "\nYou knew the victim before the murder. Include a NEIGHBOR line about your relationship with the victim and what you knew of them, consistent with the actual events. Do not change their identity or claim they are still alive." +
+            "\nFormat every line as either 'CLUE: ...' for things you saw, heard, or will claim, or 'NEIGHBOR: <name> - ...' for knowledge about another person. No other text.";
 
         string response = await sendToAI(prompt, false);
-        if (!string.IsNullOrEmpty(response)) ParseKeyInfo(response);
+        if (this == null) return;
+        if (string.IsNullOrWhiteSpace(response))
+            throw new System.InvalidOperationException("Could not generate knowledge for " + characterName + ".");
+        ParseKeyInfo(response);
         BuildAIArchetype();
     }
 
@@ -319,16 +380,21 @@ public class Character : MonoBehaviour
 
     //Called by Story once the actual events and this character's knowledge
     //exist, so the retelling is grounded in both.
-    public async void GenerateBackStory()
+    public async Task GenerateBackStory()
     {
         string knowledge = "";
         foreach (string info in keyInfo) knowledge += "- " + info + "\n";
         foreach (string rel in relationships) knowledge += "- " + rel + "\n";
 
         backStory = await sendToAI("Write a first-person account (300-400 words) as told by " + characterName + ", a " + singleWordPersonality + " " + job + ", about the events that occurred. Here are those actual events: " + actualStory +
+            "\n" + victimProfile +
+            "\nInclude how you knew the victim and your reaction to their death, consistent with your knowledge below." +
             "\nAround the time of the events they were " + vantagePoint + "." +
             "\nThings " + characterName + " personally knows or noticed:\n" + knowledge +
             "\nWrite it as their personal story of that day, in their own voice: what they were doing, what they saw and heard, who they ran into, what they made of it, and how they felt. Include small sensory details (sounds, smells, weather, objects) that make it feel lived-in. Stay anchored to where they were and what they were doing, weaving in only what they personally know. Do not include details from the actual events that they could not have perceived.", false);
+        if (this == null) return;
+        if (string.IsNullOrWhiteSpace(backStory))
+            throw new System.InvalidOperationException("Could not generate a backstory for " + characterName + ".");
         BuildAIArchetype();
     }
 
@@ -336,8 +402,9 @@ public class Character : MonoBehaviour
     {
         AIArchetype = "[-----------------------------------------------------------------------]"
          + "You  are "+ characterName + " they are a " + singleWordPersonality + " " + job + 
-        ". They are " + age + " years old, " + gender + 
-        ". On a scale of 0 to 10 where 0 is no trust and 10 is complete and total trust in the detective " + characterName +" is a " + trust + "/10" 
+        ". They are " + age + " years old, " + gender + "." +
+        (string.IsNullOrEmpty(familyBackground) ? "" : " Family background: " + familyBackground + ".") +
+        " On a scale of 0 to 10 where 0 is no trust and 10 is complete and total trust in the detective " + characterName +" is a " + trust + "/10"
         +" they are " + pessimism*100 + "% pessimistic. With 0% being an optimist and 100% being a pessimist." +
          "They also have a fear level of " + fear*100 + "%. With 100% being total panic."
         + " Their current stress level under questioning is " + stress + "/10, where 0 is calm and 10 is about to crack."
@@ -345,9 +412,11 @@ public class Character : MonoBehaviour
         + " This is their story of that day, in their own words - it is the main thing they draw on when answering: \"" + backStory + "\" ";
         foreach(string info in keyInfo) { AIArchetype += "They personally know: " + info + "; "; }
         foreach(string rel in relationships) { AIArchetype += "They know this about a neighbor: " + rel + "; "; }
+        if (!string.IsNullOrEmpty(victimProfile))
+            AIArchetype += " " + victimProfile + " You knew the victim. Keep their identity and your established relationship with them consistent.";
         if(isKiller) AIArchetype += " " + characterName + " is the killer. They must never confess; they deflect and lie, and never reveal or hint that they are lying. But they are not a perfect liar: when pressed on details they sometimes contradict themselves - a time that shifts, a detail that does not match their own story or the facts - and they do not notice the slip. The higher their stress level, the more often and more obviously they slip up; near 0 stress their lies are careful, near 10 they contradict themselves frequently. They never lie so cleanly that there is nothing to catch.";
         else AIArchetype += " " + characterName + " is not the killer and does not know who is. They only know what they personally saw or heard and can only speculate beyond that.";
-        AIArchetype += " If the detective asks about something not covered above - such as their relationship to the victim - they invent a plausible answer that fits their personality and everything they have already said, and stay consistent with it in future answers. They never break character by saying they do not know.";
+        AIArchetype += " If the detective asks about something not covered above, they invent a plausible answer that fits their personality, the victim's identity, their established relationships, and everything they have already said, and stay consistent with it in future answers. They never break character by saying they do not know.";
         AIArchetype += " When answering the detective, speak naturally in first person as " + characterName + ": conversational, detailed, and grounded in their story above. Answer in a few sentences to a short paragraph, weaving in the specific details, people, and feelings from their story rather than giving flat one-line replies. Let their personality color the tone.";
         AIArchetype += "[-----------------------------------------------------------] " + "please respond in character";
     }

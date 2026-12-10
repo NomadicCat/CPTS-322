@@ -8777,7 +8777,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Interogation: level-conversation
   Investigation: Appartments
-  Accusation: ""
+  Accusation: level-accusation
   Player: {fileID: 1700184633}
   ConversationManager: {fileID: 0}
   OutOfMoves: {fileID: 0}

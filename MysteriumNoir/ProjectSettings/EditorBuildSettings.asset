@@ -17,4 +17,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Master/Scenes/Appartments.unity
     guid: 35059ab154d553e45ad07d2c7b7bace2
+  - enabled: 1
+    path: Assets/Master/Scenes/level-accusation.unity
+    guid: 63070df4d8134a37a933f3450f2174b6
   m_configObjects: {}
