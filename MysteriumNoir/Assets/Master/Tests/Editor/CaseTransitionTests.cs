@@ -5,9 +5,11 @@ using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 public class CaseTransitionTests
 {
@@ -97,8 +99,55 @@ public class CaseTransitionTests
         Assert.That(story.GenerationTask, Is.Not.SameAs(previousGeneration));
         Assert.That(story.GenerationTask.IsFaulted, Is.True);
         Assert.That(story.GenerationTask.Exception.GetBaseException(), Is.TypeOf<InvalidOperationException>());
+        string roster = (string)Invoke(story, "BuildRoster");
         foreach (Character character in story.characters)
+        {
             Assert.That(character.memory, Is.Empty);
+            StringAssert.Contains(character.characterName + ", " + character.age + ", " + character.gender +
+                ", " + character.singleWordPersonality + " " + character.job +
+                ". Family background: " + character.familyBackground + ".", roster);
+        }
+        StringAssert.Contains("Family background: " + story.victim.familyBackground + ".",
+            (string)Invoke(story, "BuildVictimProfile"));
+    }
+
+    [Test]
+    public void GeneratedNamesMatchGenderAndFamilyBackground()
+    {
+        Array pools = (Array)typeof(Character).GetField("namePools", BindingFlags.Static | BindingFlags.NonPublic)
+            .GetValue(null);
+        Dictionary<string, object> poolsByBackground = new Dictionary<string, object>();
+        foreach (object pool in pools)
+            poolsByBackground.Add((string)pool.GetType().GetField("Background").GetValue(pool), pool);
+
+        HashSet<(string, string)> sampledIdentities = new HashSet<(string, string)>();
+        UnityEngine.Random.State previousState = UnityEngine.Random.state;
+        try
+        {
+            UnityEngine.Random.InitState(322);
+            Character character = CreateObject("Test Character").AddComponent<Character>();
+            for (int i = 0; i < 128; i++)
+            {
+                Character.ResetIdentityPools();
+                Invoke(character, "Awake");
+
+                object pool = poolsByBackground[character.familyBackground];
+                sampledIdentities.Add((character.familyBackground, character.gender));
+                string firstNamesField = character.gender == "Male" ? "MaleNames" : "FemaleNames";
+                string[] firstNames = (string[])pool.GetType().GetField(firstNamesField).GetValue(pool);
+                string[] surnames = (string[])pool.GetType().GetField("Surnames").GetValue(pool);
+                string[] fullName = character.characterName.Split(' ');
+                Assert.That(fullName.Length, Is.EqualTo(2));
+                CollectionAssert.Contains(firstNames, fullName[0]);
+                CollectionAssert.Contains(surnames, fullName[1]);
+                StringAssert.Contains("Family background: " + character.familyBackground + ".", character.AIArchetype);
+            }
+            Assert.That(sampledIdentities.Count, Is.EqualTo(poolsByBackground.Count * 2));
+        }
+        finally
+        {
+            UnityEngine.Random.state = previousState;
+        }
     }
 
     [Test]
@@ -191,44 +240,55 @@ public class CaseTransitionTests
     }
 
     [Test]
-    public void RefreshFindsWeaponsAndUpdatesFlagsForEachSelectedWeapon()
+    public void RefreshPrefersPlainWeaponNamesAndFlagsOnlyTheSelectedObject()
     {
         GameObject managerObject = CreateObject("Test Manager");
         GameManager manager = managerObject.AddComponent<GameManager>();
         Story story = managerObject.AddComponent<Story>();
         SetField(manager, "<CaseStory>k__BackingField", story);
-        Scene scene = SceneManager.CreateScene("Weapon Test");
-        string[] names = { "Knife", "Boombox", "FireExtinguisher", "Mug", "Wrench", "Lead Pipe" };
+        Scene scene = EditorSceneManager.NewPreviewScene();
+        string[] names = { "Knife", "Boombox", "Lead Pipe", "Book", "Wrench", "Mug", "FireExtinguisher", "Letter Opener" };
+        string[] sceneNames = { "object-knife", "boombox", "pipe", "BOOK", "wrench",
+            "Legacy model", "fire-extinguisher", "letter opener" };
         InteractableObject[] weapons = new InteractableObject[names.Length];
 
         try
         {
+            GameObject legacyBoombox = CreateObject("object-boombox");
+            SceneManager.MoveGameObjectToScene(legacyBoombox, scene);
+            InteractableObject legacy = legacyBoombox.AddComponent<InteractableObject>();
+            legacy.objectName = "Boombox";
+            legacy.isMurderWeapon = true;
+
+            GameObject props = CreateObject("Props");
+            SceneManager.MoveGameObjectToScene(props, scene);
             for (int i = 0; i < names.Length; i++)
             {
-                GameObject obj = CreateObject("Weapon model " + i);
+                GameObject obj = CreateObject(sceneNames[i]);
                 SceneManager.MoveGameObjectToScene(obj, scene);
+                obj.transform.SetParent(props.transform);
                 weapons[i] = obj.AddComponent<InteractableObject>();
-                weapons[i].objectName = i == 5 ? "Pipe" : names[i];
                 weapons[i].isMurderWeapon = true;
             }
-            weapons[5].gameObject.SetActive(false);
+            weapons[5].objectName = "Mug";
+            weapons[2].gameObject.SetActive(false);
 
             for (int selected = 0; selected < names.Length; selected++)
             {
                 story.weapon = names[selected];
                 Invoke(manager, "RefreshSceneReferences", scene);
-                GameObject[] found = { manager.Knife, manager.Boombox, manager.FireExtinguisher,
-                    manager.Mug, manager.Wrench, manager.LeadPipe };
-                for (int i = 0; i < names.Length; i++)
-                {
+                GameObject[] found = { manager.Knife, manager.Boombox, manager.LeadPipe, manager.Book,
+                    manager.Wrench, manager.Mug, manager.FireExtinguisher };
+                for (int i = 0; i < found.Length; i++)
                     Assert.That(found[i], Is.SameAs(weapons[i].gameObject), names[i]);
+                for (int i = 0; i < names.Length; i++)
                     Assert.That(weapons[i].isMurderWeapon, Is.EqualTo(i == selected), names[i]);
-                }
+                Assert.That(legacy.isMurderWeapon, Is.False);
             }
         }
         finally
         {
-            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            EditorSceneManager.ClosePreviewScene(scene);
         }
     }
 
@@ -239,13 +299,13 @@ public class CaseTransitionTests
         GameManager manager = managerObject.AddComponent<GameManager>();
         Story story = managerObject.AddComponent<Story>();
         SetField(manager, "<CaseStory>k__BackingField", story);
-        Scene scene = SceneManager.CreateScene("Weapon Setup Test");
+        Scene scene = EditorSceneManager.NewPreviewScene();
         manager.Investigation = scene.name;
         story.weapon = "Mug";
 
         try
         {
-            GameObject mug = CreateObject("Mug");
+            GameObject mug = CreateObject("mug");
             SceneManager.MoveGameObjectToScene(mug, scene);
             LogAssert.Expect(LogType.Warning, "GameManager: murder weapon 'Mug' has no InteractableObject component.");
 
@@ -259,54 +319,120 @@ public class CaseTransitionTests
         }
         finally
         {
-            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            EditorSceneManager.ClosePreviewScene(scene);
         }
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void SceneLoadingWaitsForGenerationAndReportsFailureWithoutAdvancing(bool canceled)
+    [TestCase("missing")]
+    [TestCase("pending")]
+    [TestCase("failed")]
+    [TestCase("canceled")]
+    public void InterrogationCannotStartOrWaitForCasePreparation(string taskState)
     {
         GameObject root = CreateObject("Test Manager");
         GameManager manager = root.AddComponent<GameManager>();
         Story story = root.AddComponent<Story>();
         SetField(manager, "<CaseStory>k__BackingField", story);
-        TaskCompletionSource<bool> generation = new TaskCompletionSource<bool>();
-        SetField(story, "<GenerationTask>k__BackingField", generation.Task);
+        Task generation = null;
+        if (taskState == "pending")
+            generation = new TaskCompletionSource<bool>().Task;
+        else if (taskState == "failed")
+        {
+            generation = Task.FromException(new InvalidOperationException("Test generation failure"));
+            Assert.That(generation.Exception, Is.Not.Null);
+        }
+        else if (taskState == "canceled")
+            generation = Task.FromCanceled(new System.Threading.CancellationToken(true));
+        SetField(story, "<GenerationTask>k__BackingField", generation);
         Scene originalScene = SceneManager.GetActiveScene();
+
+        LogAssert.Expect(LogType.Error, "GameManager: cannot open Interogation without a prepared case. Start a case from the main menu.");
+        manager.Interogate();
+
+        Assert.That(story.GenerationTask, Is.SameAs(generation));
+        Assert.That(GameObject.Find("CaseLoading"), Is.Null);
+        Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalScene));
+    }
+
+    [TestCase("Investigation")]
+    [TestCase("Interogation")]
+    public void StartingANewCaseShowsLoadingBeforeReplacingTheCase(string state)
+    {
+        GameObject root = CreateObject("Test Manager");
+        GameManager manager = root.AddComponent<GameManager>();
+        Story story = root.AddComponent<Story>();
+        SetField(manager, "<CaseStory>k__BackingField", story);
+        Task previousGeneration = Task.CompletedTask;
+        SetField(story, "<GenerationTask>k__BackingField", previousGeneration);
+        story.weapons.Clear();
+        Scene sourceScene = SceneManager.GetActiveScene();
         Type stateType = typeof(GameManager).GetNestedType("GameState", BindingFlags.NonPublic);
-        IEnumerator load = (IEnumerator)Invoke(manager, "LoadPreparedScene", manager.Investigation,
-            Enum.Parse(stateType, "Investigation"), true);
+        string destination = state == "Investigation" ? manager.Investigation : manager.Interogation;
+        IEnumerator load = (IEnumerator)Invoke(manager, "PrepareCaseAndLoadScene", destination,
+            Enum.Parse(stateType, state));
 
         Assert.That(load.MoveNext(), Is.True);
         GameObject overlay = GameObject.Find("CaseLoading");
         objects.Add(overlay);
         Assert.That(overlay, Is.Not.Null);
-        Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalScene));
-        Assert.That(manager.DayCycle, Is.EqualTo(1));
-        Assert.That(load.MoveNext(), Is.True, "An incomplete case must keep waiting.");
+        TextMeshProUGUI title = overlay.transform.Find("CaseLoading Title").GetComponent<TextMeshProUGUI>();
+        Assert.That(title.text, Is.EqualTo("Preparing Case"));
+        Assert.That(story.GenerationTask, Is.SameAs(previousGeneration));
+        Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(sourceScene));
 
-        if (canceled)
-        {
-            generation.SetCanceled();
-            LogAssert.Expect(LogType.Error, "GameManager: Case generation was canceled.");
-        }
-        else
-        {
-            generation.SetException(new InvalidOperationException("Test generation failure"));
-            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("Test generation failure"));
-        }
-
+        LogAssert.Expect(LogType.Error, "Story: configure at least one non-blank weapon before generating a case.");
+        LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("The case story could not be generated."));
         Assert.That(load.MoveNext(), Is.True);
-        Assert.That(overlay.transform.Find("CaseLoading Title").GetComponent<TextMeshProUGUI>().text,
-            Is.EqualTo("Case Loading Failed"));
-        Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalScene));
-        Assert.That(manager.DayCycle, Is.EqualTo(1), "A failed load must not advance the day.");
+        Assert.That(story.GenerationTask, Is.Not.SameAs(previousGeneration));
+        Assert.That(title.text, Is.EqualTo("Case Loading Failed"));
+        Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(sourceScene));
     }
 
-    private GameObject CreateObject(string name)
+    [Test]
+    public void InterrogationWithAPreparedCaseImmediatelyShowsSuspectSelection()
     {
-        GameObject obj = new GameObject(name);
+        GameObject managerObject = CreateObject("Test Manager");
+        GameManager manager = managerObject.AddComponent<GameManager>();
+        Story story = managerObject.AddComponent<Story>();
+        SetField(manager, "<CaseStory>k__BackingField", story);
+        Task generation = Task.CompletedTask;
+        SetField(story, "<GenerationTask>k__BackingField", generation);
+        GameObject root = CreateObject("Test Conversation", typeof(RectTransform), typeof(ScrollRect));
+        ConversationManager conversation = root.AddComponent<ConversationManager>();
+        GameObject selection = CreateObject("Suspect Selection");
+        selection.SetActive(false);
+        GameObject dialogue = CreateObject("Dialogue");
+        TextMeshProUGUI label = CreateObject("Status", typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        SetField(conversation, "selectionMenu", selection);
+        SetField(conversation, "conversationMenu", dialogue);
+        SetField(conversation, "statusLabel", label);
+        ScrollRect scroll = root.GetComponent<ScrollRect>();
+        scroll.content = CreateObject("Messages", typeof(RectTransform)).GetComponent<RectTransform>();
+        scroll.content.SetParent(scroll.transform, false);
+        SetField(conversation, "scrollViewContent", scroll.content);
+        SetField(conversation, "scrollView", scroll);
+        PropertyInfo instance = typeof(GameManager).GetProperty(nameof(GameManager.Instance));
+        object previous = instance.GetValue(null);
+
+        try
+        {
+            instance.SetValue(null, manager);
+            Invoke(conversation, "Start");
+
+            Assert.That(selection.activeSelf, Is.True);
+            Assert.That(dialogue.activeSelf, Is.False);
+            Assert.That(label.text, Is.EqualTo("SELECT A CHARACTER"));
+            Assert.That(story.GenerationTask, Is.SameAs(generation));
+        }
+        finally
+        {
+            instance.SetValue(null, previous);
+        }
+    }
+
+    private GameObject CreateObject(string name, params Type[] components)
+    {
+        GameObject obj = new GameObject(name, components);
         objects.Add(obj);
         return obj;
     }

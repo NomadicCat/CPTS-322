@@ -1,5 +1,7 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,6 +11,7 @@ using UnityEngine.UI;
 public class GameManager : MonoBehaviour
 {
     #region attributes
+    internal const string MainMenuScene = "menu-main";
     public static GameManager Instance {get; private set;}
     [Header("Scenes")]
     [SerializeField] public string Interogation = "level-conversation";
@@ -28,6 +31,7 @@ public class GameManager : MonoBehaviour
     public Color investigationFadeColor = Color.black;
 
     public Story CaseStory { get; private set; }
+    public bool IsCaseReady => CaseStory != null && CaseStory.GenerationTask?.Status == TaskStatus.RanToCompletion;
     public int DayCycle { get; private set; } = 1;
 
     [Header("Objects")]
@@ -42,6 +46,7 @@ public class GameManager : MonoBehaviour
     public GameObject Mug;
     public GameObject Wrench;
     public GameObject LeadPipe;
+    public GameObject Book;
     private bool outOfMovesSetupFailed;
     private bool outOfQuestionsSetupFailed;
     private bool loadingScene;
@@ -59,7 +64,16 @@ public class GameManager : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        RefreshSceneReferences(SceneManager.GetActiveScene());
+        if (Instance != this)
+            return;
+
+        Scene scene = SceneManager.GetActiveScene();
+        if (!IsCaseReady && (scene.name == Investigation || scene.name == "level-investigation"))
+        {
+            ReturnToMenuForCase(this);
+            return;
+        }
+        RefreshSceneReferences(scene);
     }
 
     private void OnEnable()
@@ -124,40 +138,7 @@ public class GameManager : MonoBehaviour
     private void RefreshSceneReferences(Scene scene)
     {
         Player = GameObject.Find("Player");
-        Knife = FindWeaponObject(scene, "Knife");
-        Boombox = FindWeaponObject(scene, "Boombox");
-        FireExtinguisher = FindWeaponObject(scene, "Fire Extinguisher");
-        Mug = FindWeaponObject(scene, "Mug");
-        Wrench = FindWeaponObject(scene, "Wrench");
-        LeadPipe = FindWeaponObject(scene, "Lead Pipe");
-
-        string weapon = CaseStory != null ? CaseStory.weapon : null;
-        UpdateWeaponFlag(Knife, "Knife", weapon);
-        UpdateWeaponFlag(Boombox, "Boombox", weapon);
-        UpdateWeaponFlag(FireExtinguisher, "Fire Extinguisher", weapon);
-        UpdateWeaponFlag(Mug, "Mug", weapon);
-        UpdateWeaponFlag(Wrench, "Wrench", weapon);
-        UpdateWeaponFlag(LeadPipe, "Lead Pipe", weapon);
-
-        if (scene.name == Investigation && !string.IsNullOrWhiteSpace(weapon))
-        {
-            GameObject selected = null;
-            bool supported = true;
-            if (WeaponNameMatches(weapon, "Knife")) selected = Knife;
-            else if (WeaponNameMatches(weapon, "Boombox")) selected = Boombox;
-            else if (WeaponNameMatches(weapon, "Fire Extinguisher")) selected = FireExtinguisher;
-            else if (WeaponNameMatches(weapon, "Mug")) selected = Mug;
-            else if (WeaponNameMatches(weapon, "Wrench")) selected = Wrench;
-            else if (WeaponNameMatches(weapon, "Lead Pipe")) selected = LeadPipe;
-            else supported = false;
-
-            if (!supported)
-                Debug.LogWarning("GameManager: unsupported murder weapon '" + weapon + "'.", this);
-            else if (selected == null)
-                Debug.LogWarning("GameManager: no scene object was found for murder weapon '" + weapon + "'.", this);
-            else if (selected.GetComponent<InteractableObject>() == null)
-                Debug.LogWarning("GameManager: murder weapon '" + weapon + "' has no InteractableObject component.", selected);
-        }
+        RefreshWeaponReferences(scene);
 
         outOfMovesSetupFailed = false;
         outOfQuestionsSetupFailed = false;
@@ -215,41 +196,78 @@ public class GameManager : MonoBehaviour
             OutOfQuestions.SetActive(false);
     }
 
-    private GameObject FindWeaponObject(Scene scene, string weaponName)
+    private enum WeaponMatch
     {
-        GameObject namedObject = null;
+        PrefixedName,
+        ObjectName,
+        InteractableLabel,
+        PrefixedInteractableName,
+        InteractableObjectName
+    }
+
+    private void RefreshWeaponReferences(Scene scene)
+    {
+        const string prefix = "object-";
+        var matches = new Dictionary<string, (GameObject Object, WeaponMatch Match)>(StringComparer.OrdinalIgnoreCase);
         foreach (GameObject root in scene.GetRootGameObjects())
         {
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
             {
-                InteractableObject interactable = child.GetComponent<InteractableObject>();
-                if (interactable != null && WeaponNameMatches(interactable.objectName, weaponName))
-                    return child.gameObject;
-                if (namedObject == null && WeaponNameMatches(child.name, weaponName))
-                    namedObject = child.gameObject;
+                GameObject obj = child.gameObject;
+                bool hasLegacyPrefix = obj.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+                bool isInteractable = obj.TryGetComponent(out InteractableObject interactable);
+                if (isInteractable)
+                    interactable.isMurderWeapon = false;
+
+                if (hasLegacyPrefix)
+                    AddMatch(obj.name.Substring(prefix.Length), obj,
+                        isInteractable ? WeaponMatch.PrefixedInteractableName : WeaponMatch.PrefixedName);
+                else
+                {
+                    if (isInteractable)
+                        AddMatch(interactable.objectName, obj, WeaponMatch.InteractableLabel);
+                    AddMatch(obj.name, obj, isInteractable ? WeaponMatch.InteractableObjectName : WeaponMatch.ObjectName);
+                }
             }
         }
-        return namedObject;
+
+        Knife = Find("Knife");
+        Boombox = Find("Boombox");
+        FireExtinguisher = Find("FireExtinguisher");
+        Mug = Find("Mug");
+        Wrench = Find("Wrench");
+        LeadPipe = Find("Lead Pipe");
+        Book = Find("Book");
+
+        string weapon = CaseStory != null ? CaseStory.weapon : null;
+        if (!string.IsNullOrWhiteSpace(weapon))
+        {
+            GameObject selected = Find(weapon);
+            if (selected != null && selected.TryGetComponent(out InteractableObject interactable))
+                interactable.isMurderWeapon = true;
+            else if (scene.name == Investigation)
+            {
+                if (selected == null)
+                    Debug.LogWarning("GameManager: no scene object was found for murder weapon '" + weapon + "'.", this);
+                else
+                    Debug.LogWarning("GameManager: murder weapon '" + weapon + "' has no InteractableObject component.", selected);
+            }
+        }
+
+        void AddMatch(string name, GameObject obj, WeaponMatch match)
+        {
+            string key = WeaponKey(name);
+            if (key.Length > 0 && (!matches.TryGetValue(key, out var existing) || match > existing.Match))
+                matches[key] = (obj, match);
+        }
+
+        GameObject Find(string name) => matches.TryGetValue(WeaponKey(name), out var entry) ? entry.Object : null;
     }
 
-    private bool WeaponNameMatches(string objectName, string weaponName)
+    private static string WeaponKey(string name)
     {
-        if (string.IsNullOrWhiteSpace(objectName) || string.IsNullOrWhiteSpace(weaponName))
-            return false;
-        objectName = objectName.Trim();
-        weaponName = weaponName.Trim();
-        return string.Equals(objectName, weaponName, System.StringComparison.OrdinalIgnoreCase) ||
-            (string.Equals(weaponName, "Lead Pipe", System.StringComparison.OrdinalIgnoreCase) &&
-             string.Equals(objectName, "Pipe", System.StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void UpdateWeaponFlag(GameObject obj, string weaponName, string selectedWeapon)
-    {
-        if (obj == null)
-            return;
-        InteractableObject interactable = obj.GetComponent<InteractableObject>();
-        if (interactable != null)
-            interactable.isMurderWeapon = WeaponNameMatches(selectedWeapon, weaponName);
+        string key = name?.Trim().Replace(" ", "").Replace("-", "") ?? "";
+        return string.Equals(key, "Pipe", StringComparison.OrdinalIgnoreCase) ? "LeadPipe" : key;
     }
 
     private void Awake()
@@ -265,8 +283,18 @@ public class GameManager : MonoBehaviour
         CaseStory = GetComponent<Story>();
         if (CaseStory == null)
             CaseStory = gameObject.AddComponent<Story>();
-        if (SceneManager.GetActiveScene().name != "menu-main")
-            CaseStory.ResetCase();
+    }
+
+    internal static void ReturnToMenuForCase(MonoBehaviour context)
+    {
+        if (!Application.CanStreamedLevelBeLoaded(MainMenuScene))
+        {
+            Debug.LogError("GameManager: cannot open the main menu to start a case. Check Build Settings.", context);
+            return;
+        }
+
+        Debug.Log("No prepared case. Select Start from the main menu.", context);
+        SceneManager.LoadScene(MainMenuScene);
     }
 
     public void BindConversation(ConversationManager conversation)
@@ -372,6 +400,11 @@ public class GameManager : MonoBehaviour
     {
         if (loadingScene)
             return;
+        if (!newCase && !IsCaseReady)
+        {
+            Debug.LogError("GameManager: cannot open " + state + " without a prepared case. Start a case from the main menu.", this);
+            return;
+        }
         if (string.IsNullOrWhiteSpace(sceneName))
         {
             Debug.LogError("GameManager: no scene is configured for " + state + ".", this);
@@ -383,38 +416,39 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (newCase)
+        if (!newCase)
         {
-            CaseStory.ResetCase();
-            DayCycle = 1;
+            EnterScene(sceneName, state, nextDay);
+            return;
         }
-        StartCoroutine(LoadPreparedScene(sceneName, state, nextDay));
-    }
 
-    private IEnumerator LoadPreparedScene(string sceneName, GameState state, bool nextDay)
-    {
-        if (CaseStory == null || CaseStory.GenerationTask == null)
+        if (CaseStory == null)
         {
             Debug.LogError("GameManager: the case has not been initialized.", this);
-            yield break;
+            return;
         }
+        StartCoroutine(PrepareCaseAndLoadScene(sceneName, state));
+    }
 
+    private IEnumerator PrepareCaseAndLoadScene(string sceneName, GameState state)
+    {
         loadingScene = true;
         Scene sourceScene = SceneManager.GetActiveScene();
-        System.Threading.Tasks.Task generation = CaseStory.GenerationTask;
-        GameObject loading = null;
-        if (!generation.IsCompleted || generation.IsFaulted || generation.IsCanceled)
+        GameObject loading = CreateTransitionMenu("CaseLoading", "Preparing Case", "Loading story and characters...");
+        if (loading == null)
         {
-            loading = CreateTransitionMenu("CaseLoading", "Preparing Case",
-                "Loading story and characters...");
-            if (loading == null)
-            {
-                loadingScene = false;
-                yield break;
-            }
-            loading.GetComponent<Canvas>().sortingOrder = 600;
+            loadingScene = false;
+            yield break;
         }
-        while (!generation.IsCompleted && SceneManager.GetActiveScene() == sourceScene)
+        loading.GetComponent<Canvas>().sortingOrder = 600;
+
+        // Let the loading screen render before generating the cast and starting AI requests.
+        yield return null;
+        if (SceneManager.GetActiveScene() == sourceScene)
+            CaseStory.ResetCase();
+
+        Task generation = CaseStory.GenerationTask;
+        while (SceneManager.GetActiveScene() == sourceScene && !generation.IsCompleted)
             yield return null;
 
         if (SceneManager.GetActiveScene() != sourceScene)
@@ -453,11 +487,17 @@ public class GameManager : MonoBehaviour
 
         if (loading != null)
             Destroy(loading);
+        DayCycle = 1;
+        EnterScene(sceneName, state, false);
+        loadingScene = false;
+    }
+
+    private void EnterScene(string sceneName, GameState state, bool nextDay)
+    {
         currentState = state;
         if (nextDay)
             DayCycle++;
         SceneManager.LoadScene(sceneName);
-        loadingScene = false;
     }
 
     // Update is called once per frame

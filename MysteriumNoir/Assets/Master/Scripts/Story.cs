@@ -10,21 +10,11 @@ public class Story : MonoBehaviour
     public List<Character> characters = new List<Character>();
     public Character victim;
     public Character killer;
-    public List<string> weapons = new List<string> { "Knife", "Boombox", "FireExtinguisher", "Mug", "Wrench", "Lead Pipe"};
+    public List<string> weapons = new List<string> { "Knife", "Boombox", "Lead Pipe", "Book", "Wrench" };
     public string weapon;
     public string storyText;
     public Task GenerationTask { get; private set; }
     private int generationVersion;
-
-    //The GameManager starts owned cases; standalone Story components initialize themselves.
-    public void Awake()
-    {
-        GameManager owner = GetComponent<GameManager>();
-        if (owner != null)
-            return;
-
-        ResetCase();
-    }
 
     public void ResetCase()
     {
@@ -161,7 +151,8 @@ public class Story : MonoBehaviour
         foreach(Character character in characters)
         {
             roster += "- " + character.characterName + ", " + character.age + ", " + character.gender +
-                      ", " + character.singleWordPersonality + " " + character.job + "\n";
+                      ", " + character.singleWordPersonality + " " + character.job +
+                      ". Family background: " + character.familyBackground + ".\n";
         }
         return roster;
     }
@@ -170,6 +161,7 @@ public class Story : MonoBehaviour
     {
         return "The murder victim is " + victim.characterName + ", " + victim.age + ", " + victim.gender +
             ", a " + victim.singleWordPersonality + " " + victim.job +
+            ". Family background: " + victim.familyBackground +
             ". The victim is dead and cannot be questioned or selected as a suspect.";
     }
 }
