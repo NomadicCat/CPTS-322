@@ -240,7 +240,7 @@ public class CaseTransitionTests
     }
 
     [Test]
-    public void RefreshPrefersPlainWeaponNamesAndFlagsOnlyTheSelectedObject()
+    public void RefreshPrefersPlainWeaponNamesAndShowsOnlyTheSelectedObjectsDecal()
     {
         GameObject managerObject = CreateObject("Test Manager");
         GameManager manager = managerObject.AddComponent<GameManager>();
@@ -251,6 +251,7 @@ public class CaseTransitionTests
         string[] sceneNames = { "object-knife", "boombox", "pipe", "BOOK", "wrench",
             "Legacy model", "fire-extinguisher", "letter opener" };
         InteractableObject[] weapons = new InteractableObject[names.Length];
+        GameObject[] decals = new GameObject[names.Length];
 
         try
         {
@@ -258,7 +259,8 @@ public class CaseTransitionTests
             SceneManager.MoveGameObjectToScene(legacyBoombox, scene);
             InteractableObject legacy = legacyBoombox.AddComponent<InteractableObject>();
             legacy.objectName = "Boombox";
-            legacy.isMurderWeapon = true;
+            GameObject legacyDecal = AddWeaponDecal(legacy);
+            legacy.IsMurderWeapon = true;
 
             GameObject props = CreateObject("Props");
             SceneManager.MoveGameObjectToScene(props, scene);
@@ -268,7 +270,9 @@ public class CaseTransitionTests
                 SceneManager.MoveGameObjectToScene(obj, scene);
                 obj.transform.SetParent(props.transform);
                 weapons[i] = obj.AddComponent<InteractableObject>();
-                weapons[i].isMurderWeapon = true;
+                if (i < names.Length - 1)
+                    decals[i] = AddWeaponDecal(weapons[i]);
+                weapons[i].IsMurderWeapon = true;
             }
             weapons[5].objectName = "Mug";
             weapons[2].gameObject.SetActive(false);
@@ -282,14 +286,33 @@ public class CaseTransitionTests
                 for (int i = 0; i < found.Length; i++)
                     Assert.That(found[i], Is.SameAs(weapons[i].gameObject), names[i]);
                 for (int i = 0; i < names.Length; i++)
-                    Assert.That(weapons[i].isMurderWeapon, Is.EqualTo(i == selected), names[i]);
-                Assert.That(legacy.isMurderWeapon, Is.False);
+                {
+                    Assert.That(weapons[i].IsMurderWeapon, Is.EqualTo(i == selected), names[i]);
+                    if (decals[i] != null)
+                        Assert.That(decals[i].activeSelf, Is.EqualTo(i == selected), names[i]);
+                }
+                Assert.That(legacy.IsMurderWeapon, Is.False);
+                Assert.That(legacyDecal.activeSelf, Is.False);
             }
         }
         finally
         {
             EditorSceneManager.ClosePreviewScene(scene);
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void InteractableStartsWithDecalMatchingItsSerializedWeaponFlag(bool isMurderWeapon)
+    {
+        InteractableObject prop = CreateObject("Test Prop").AddComponent<InteractableObject>();
+        GameObject decal = AddWeaponDecal(prop);
+        decal.SetActive(!isMurderWeapon);
+        SetField(prop, "isMurderWeapon", isMurderWeapon);
+
+        Invoke(prop, "Start");
+
+        Assert.That(decal.activeSelf, Is.EqualTo(isMurderWeapon));
     }
 
     [Test]
@@ -428,6 +451,16 @@ public class CaseTransitionTests
         {
             instance.SetValue(null, previous);
         }
+    }
+
+    private GameObject AddWeaponDecal(InteractableObject prop)
+    {
+        GameObject decal = CreateObject("Blood Decal");
+        if (decal.scene != prop.gameObject.scene)
+            SceneManager.MoveGameObjectToScene(decal, prop.gameObject.scene);
+        decal.transform.SetParent(prop.transform, false);
+        SetField(prop, "bloodSplatter", decal);
+        return decal;
     }
 
     private GameObject CreateObject(string name, params Type[] components)
