@@ -10,7 +10,7 @@ public class Story : MonoBehaviour
     public List<Character> characters = new List<Character>();
     public Character victim;
     public Character killer;
-    public List<string> weapons = new List<string> { "Knife", "Boombox", "Lead Pipe", "Book", "Wrench" };
+    public List<string> weapons = new List<string> { "Knife", "Boombox", "Lead Pipe", "Wrench", "Mug", "Fire Extinguisher" };
     public string weapon;
     public string storyText;
     public Task GenerationTask { get; private set; }

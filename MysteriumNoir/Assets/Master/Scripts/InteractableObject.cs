@@ -10,7 +10,7 @@ public class InteractableObject : MonoBehaviour
     private float MAX_INSPECT_ANGLE = 45;
 
     public string objectName;
-    public bool isMurderWeapon;
+    [SerializeField] private bool isMurderWeapon;
     [SerializeField] private string messageOfInterest;
     [SerializeField] private Collider meshCollider;
     [SerializeField] private Transform pointOfInterest;
@@ -24,6 +24,16 @@ public class InteractableObject : MonoBehaviour
     private TextMeshProUGUI poiMessage;
     private TextMeshProUGUI objectHeader;
 
+    public bool IsMurderWeapon
+    {
+        get => isMurderWeapon;
+        set
+        {
+            isMurderWeapon = value;
+            UpdateBloodDecal();
+        }
+    }
+
     private void Awake()
     {
         poiMessage = GameObject.Find("Point of Interest Message").GetComponent<TextMeshProUGUI>();
@@ -34,7 +44,13 @@ public class InteractableObject : MonoBehaviour
     {
         defaultPosition = transform.position;
         defaultRotation = transform.rotation;
-        bloodSplatter.SetActive(isMurderWeapon);
+        UpdateBloodDecal();
+    }
+
+    private void UpdateBloodDecal()
+    {
+        if (bloodSplatter != null)
+            bloodSplatter.SetActive(isMurderWeapon);
     }
 
     private void Update()

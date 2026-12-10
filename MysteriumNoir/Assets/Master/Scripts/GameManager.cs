@@ -209,6 +209,7 @@ public class GameManager : MonoBehaviour
     {
         const string prefix = "object-";
         var matches = new Dictionary<string, (GameObject Object, WeaponMatch Match)>(StringComparer.OrdinalIgnoreCase);
+        List<InteractableObject> interactables = new List<InteractableObject>();
         foreach (GameObject root in scene.GetRootGameObjects())
         {
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
@@ -217,7 +218,7 @@ public class GameManager : MonoBehaviour
                 bool hasLegacyPrefix = obj.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
                 bool isInteractable = obj.TryGetComponent(out InteractableObject interactable);
                 if (isInteractable)
-                    interactable.isMurderWeapon = false;
+                    interactables.Add(interactable);
 
                 if (hasLegacyPrefix)
                     AddMatch(obj.name.Substring(prefix.Length), obj,
@@ -240,12 +241,13 @@ public class GameManager : MonoBehaviour
         Book = Find("Book");
 
         string weapon = CaseStory != null ? CaseStory.weapon : null;
+        InteractableObject selectedWeapon = null;
         if (!string.IsNullOrWhiteSpace(weapon))
         {
             GameObject selected = Find(weapon);
-            if (selected != null && selected.TryGetComponent(out InteractableObject interactable))
-                interactable.isMurderWeapon = true;
-            else if (scene.name == Investigation)
+            if (selected != null)
+                selected.TryGetComponent(out selectedWeapon);
+            if (selectedWeapon == null && scene.name == Investigation)
             {
                 if (selected == null)
                     Debug.LogWarning("GameManager: no scene object was found for murder weapon '" + weapon + "'.", this);
@@ -253,6 +255,9 @@ public class GameManager : MonoBehaviour
                     Debug.LogWarning("GameManager: murder weapon '" + weapon + "' has no InteractableObject component.", selected);
             }
         }
+
+        foreach (InteractableObject interactable in interactables)
+            interactable.IsMurderWeapon = interactable == selectedWeapon;
 
         void AddMatch(string name, GameObject obj, WeaponMatch match)
         {
