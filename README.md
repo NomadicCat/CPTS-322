@@ -4,7 +4,9 @@
 
 At the start of each case, the `Story` component picks one entry from its `Weapons` list and stores it as `Weapon`. Edit the list in the Unity Inspector to change the pool. Blank entries are ignored, and at least one entry is required. The chosen weapon is used in both the generated case and the fallback story.
 
-The default weapon pool includes Knife, Boombox, lead pipe, book, and Wrench. Each case also creates a named victim with an age, gender, personality, and job, separate from the six suspects. The victim is dead, cannot be questioned or accused, and is included in the case and suspects' generated relationships and backstories.
+The default weapon pool matches the five props in the investigation: Knife, Boombox, Lead Pipe, Book, and Wrench. The GameManager finds placed GameObjects by their item name, such as `boombox`, without Inspector references. Plain names take priority over older `object-` names when both objects are interactable. To add a usable weapon, tag the placed object `Object`, configure its collider and `InteractableObject` component, and add its name to the `Weapons` list. `pipe` matches `Lead Pipe`.
+
+Each case also creates a named victim with an age, gender, personality, and job, separate from the six suspects. The victim is dead, cannot be questioned or accused, and is included in the case and suspects' generated relationships and backstories.
 
 The six suspects and the victim each get a unique name. Given names are chosen to fit the character's gender, and both parts of the name draw from their fictional family's naming tradition. Names are chosen locally before the story is generated.
 

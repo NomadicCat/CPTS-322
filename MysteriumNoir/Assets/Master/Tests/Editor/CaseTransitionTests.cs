@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -239,44 +240,55 @@ public class CaseTransitionTests
     }
 
     [Test]
-    public void RefreshFindsWeaponsAndUpdatesFlagsForEachSelectedWeapon()
+    public void RefreshPrefersPlainWeaponNamesAndFlagsOnlyTheSelectedObject()
     {
         GameObject managerObject = CreateObject("Test Manager");
         GameManager manager = managerObject.AddComponent<GameManager>();
         Story story = managerObject.AddComponent<Story>();
         SetField(manager, "<CaseStory>k__BackingField", story);
-        Scene scene = SceneManager.CreateScene("Weapon Test");
-        string[] names = { "Knife", "Boombox", "FireExtinguisher", "Mug", "Wrench", "Lead Pipe" };
+        Scene scene = EditorSceneManager.NewPreviewScene();
+        string[] names = { "Knife", "Boombox", "Lead Pipe", "Book", "Wrench", "Mug", "FireExtinguisher", "Letter Opener" };
+        string[] sceneNames = { "object-knife", "boombox", "pipe", "BOOK", "wrench",
+            "Legacy model", "fire-extinguisher", "letter opener" };
         InteractableObject[] weapons = new InteractableObject[names.Length];
 
         try
         {
+            GameObject legacyBoombox = CreateObject("object-boombox");
+            SceneManager.MoveGameObjectToScene(legacyBoombox, scene);
+            InteractableObject legacy = legacyBoombox.AddComponent<InteractableObject>();
+            legacy.objectName = "Boombox";
+            legacy.isMurderWeapon = true;
+
+            GameObject props = CreateObject("Props");
+            SceneManager.MoveGameObjectToScene(props, scene);
             for (int i = 0; i < names.Length; i++)
             {
-                GameObject obj = CreateObject("Weapon model " + i);
+                GameObject obj = CreateObject(sceneNames[i]);
                 SceneManager.MoveGameObjectToScene(obj, scene);
+                obj.transform.SetParent(props.transform);
                 weapons[i] = obj.AddComponent<InteractableObject>();
-                weapons[i].objectName = i == 5 ? "Pipe" : names[i];
                 weapons[i].isMurderWeapon = true;
             }
-            weapons[5].gameObject.SetActive(false);
+            weapons[5].objectName = "Mug";
+            weapons[2].gameObject.SetActive(false);
 
             for (int selected = 0; selected < names.Length; selected++)
             {
                 story.weapon = names[selected];
                 Invoke(manager, "RefreshSceneReferences", scene);
-                GameObject[] found = { manager.Knife, manager.Boombox, manager.FireExtinguisher,
-                    manager.Mug, manager.Wrench, manager.LeadPipe };
-                for (int i = 0; i < names.Length; i++)
-                {
+                GameObject[] found = { manager.Knife, manager.Boombox, manager.LeadPipe, manager.Book,
+                    manager.Wrench, manager.Mug, manager.FireExtinguisher };
+                for (int i = 0; i < found.Length; i++)
                     Assert.That(found[i], Is.SameAs(weapons[i].gameObject), names[i]);
+                for (int i = 0; i < names.Length; i++)
                     Assert.That(weapons[i].isMurderWeapon, Is.EqualTo(i == selected), names[i]);
-                }
+                Assert.That(legacy.isMurderWeapon, Is.False);
             }
         }
         finally
         {
-            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            EditorSceneManager.ClosePreviewScene(scene);
         }
     }
 
@@ -287,13 +299,13 @@ public class CaseTransitionTests
         GameManager manager = managerObject.AddComponent<GameManager>();
         Story story = managerObject.AddComponent<Story>();
         SetField(manager, "<CaseStory>k__BackingField", story);
-        Scene scene = SceneManager.CreateScene("Weapon Setup Test");
+        Scene scene = EditorSceneManager.NewPreviewScene();
         manager.Investigation = scene.name;
         story.weapon = "Mug";
 
         try
         {
-            GameObject mug = CreateObject("Mug");
+            GameObject mug = CreateObject("mug");
             SceneManager.MoveGameObjectToScene(mug, scene);
             LogAssert.Expect(LogType.Warning, "GameManager: murder weapon 'Mug' has no InteractableObject component.");
 
@@ -307,7 +319,7 @@ public class CaseTransitionTests
         }
         finally
         {
-            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            EditorSceneManager.ClosePreviewScene(scene);
         }
     }
 

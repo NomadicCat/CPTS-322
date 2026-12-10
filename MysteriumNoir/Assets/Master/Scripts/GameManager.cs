@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -45,6 +46,7 @@ public class GameManager : MonoBehaviour
     public GameObject Mug;
     public GameObject Wrench;
     public GameObject LeadPipe;
+    public GameObject Book;
     private bool outOfMovesSetupFailed;
     private bool outOfQuestionsSetupFailed;
     private bool loadingScene;
@@ -136,40 +138,7 @@ public class GameManager : MonoBehaviour
     private void RefreshSceneReferences(Scene scene)
     {
         Player = GameObject.Find("Player");
-        Knife = FindWeaponObject(scene, "Knife");
-        Boombox = FindWeaponObject(scene, "Boombox");
-        FireExtinguisher = FindWeaponObject(scene, "FireExtinguisher");
-        Mug = FindWeaponObject(scene, "Mug");
-        Wrench = FindWeaponObject(scene, "Wrench");
-        LeadPipe = FindWeaponObject(scene, "Lead Pipe");
-
-        string weapon = CaseStory != null ? CaseStory.weapon : null;
-        UpdateWeaponFlag(Knife, "Knife", weapon);
-        UpdateWeaponFlag(Boombox, "Boombox", weapon);
-        UpdateWeaponFlag(FireExtinguisher, "FireExtinguisher", weapon);
-        UpdateWeaponFlag(Mug, "Mug", weapon);
-        UpdateWeaponFlag(Wrench, "Wrench", weapon);
-        UpdateWeaponFlag(LeadPipe, "Lead Pipe", weapon);
-
-        if (scene.name == Investigation && !string.IsNullOrWhiteSpace(weapon))
-        {
-            GameObject selected = null;
-            bool supported = true;
-            if (WeaponNameMatches(weapon, "Knife")) selected = Knife;
-            else if (WeaponNameMatches(weapon, "Boombox")) selected = Boombox;
-            else if (WeaponNameMatches(weapon, "FireExtinguisher")) selected = FireExtinguisher;
-            else if (WeaponNameMatches(weapon, "Mug")) selected = Mug;
-            else if (WeaponNameMatches(weapon, "Wrench")) selected = Wrench;
-            else if (WeaponNameMatches(weapon, "Lead Pipe")) selected = LeadPipe;
-            else supported = false;
-
-            if (!supported)
-                Debug.LogWarning("GameManager: unsupported murder weapon '" + weapon + "'.", this);
-            else if (selected == null)
-                Debug.LogWarning("GameManager: no scene object was found for murder weapon '" + weapon + "'.", this);
-            else if (selected.GetComponent<InteractableObject>() == null)
-                Debug.LogWarning("GameManager: murder weapon '" + weapon + "' has no InteractableObject component.", selected);
-        }
+        RefreshWeaponReferences(scene);
 
         outOfMovesSetupFailed = false;
         outOfQuestionsSetupFailed = false;
@@ -227,41 +196,78 @@ public class GameManager : MonoBehaviour
             OutOfQuestions.SetActive(false);
     }
 
-    private GameObject FindWeaponObject(Scene scene, string weaponName)
+    private enum WeaponMatch
     {
-        GameObject namedObject = null;
+        PrefixedName,
+        ObjectName,
+        InteractableLabel,
+        PrefixedInteractableName,
+        InteractableObjectName
+    }
+
+    private void RefreshWeaponReferences(Scene scene)
+    {
+        const string prefix = "object-";
+        var matches = new Dictionary<string, (GameObject Object, WeaponMatch Match)>(StringComparer.OrdinalIgnoreCase);
         foreach (GameObject root in scene.GetRootGameObjects())
         {
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
             {
-                InteractableObject interactable = child.GetComponent<InteractableObject>();
-                if (interactable != null && WeaponNameMatches(interactable.objectName, weaponName))
-                    return child.gameObject;
-                if (namedObject == null && WeaponNameMatches(child.name, weaponName))
-                    namedObject = child.gameObject;
+                GameObject obj = child.gameObject;
+                bool hasLegacyPrefix = obj.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+                bool isInteractable = obj.TryGetComponent(out InteractableObject interactable);
+                if (isInteractable)
+                    interactable.isMurderWeapon = false;
+
+                if (hasLegacyPrefix)
+                    AddMatch(obj.name.Substring(prefix.Length), obj,
+                        isInteractable ? WeaponMatch.PrefixedInteractableName : WeaponMatch.PrefixedName);
+                else
+                {
+                    if (isInteractable)
+                        AddMatch(interactable.objectName, obj, WeaponMatch.InteractableLabel);
+                    AddMatch(obj.name, obj, isInteractable ? WeaponMatch.InteractableObjectName : WeaponMatch.ObjectName);
+                }
             }
         }
-        return namedObject;
+
+        Knife = Find("Knife");
+        Boombox = Find("Boombox");
+        FireExtinguisher = Find("FireExtinguisher");
+        Mug = Find("Mug");
+        Wrench = Find("Wrench");
+        LeadPipe = Find("Lead Pipe");
+        Book = Find("Book");
+
+        string weapon = CaseStory != null ? CaseStory.weapon : null;
+        if (!string.IsNullOrWhiteSpace(weapon))
+        {
+            GameObject selected = Find(weapon);
+            if (selected != null && selected.TryGetComponent(out InteractableObject interactable))
+                interactable.isMurderWeapon = true;
+            else if (scene.name == Investigation)
+            {
+                if (selected == null)
+                    Debug.LogWarning("GameManager: no scene object was found for murder weapon '" + weapon + "'.", this);
+                else
+                    Debug.LogWarning("GameManager: murder weapon '" + weapon + "' has no InteractableObject component.", selected);
+            }
+        }
+
+        void AddMatch(string name, GameObject obj, WeaponMatch match)
+        {
+            string key = WeaponKey(name);
+            if (key.Length > 0 && (!matches.TryGetValue(key, out var existing) || match > existing.Match))
+                matches[key] = (obj, match);
+        }
+
+        GameObject Find(string name) => matches.TryGetValue(WeaponKey(name), out var entry) ? entry.Object : null;
     }
 
-    private bool WeaponNameMatches(string objectName, string weaponName)
+    private static string WeaponKey(string name)
     {
-        if (string.IsNullOrWhiteSpace(objectName) || string.IsNullOrWhiteSpace(weaponName))
-            return false;
-        objectName = objectName.Trim();
-        weaponName = weaponName.Trim();
-        return string.Equals(objectName, weaponName, System.StringComparison.OrdinalIgnoreCase) ||
-            (string.Equals(weaponName, "Lead Pipe", System.StringComparison.OrdinalIgnoreCase) &&
-             string.Equals(objectName, "Pipe", System.StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void UpdateWeaponFlag(GameObject obj, string weaponName, string selectedWeapon)
-    {
-        if (obj == null)
-            return;
-        InteractableObject interactable = obj.GetComponent<InteractableObject>();
-        if (interactable != null)
-            interactable.isMurderWeapon = WeaponNameMatches(selectedWeapon, weaponName);
+        string key = name?.Trim().Replace(" ", "").Replace("-", "") ?? "";
+        return string.Equals(key, "Pipe", StringComparison.OrdinalIgnoreCase) ? "LeadPipe" : key;
     }
 
     private void Awake()
