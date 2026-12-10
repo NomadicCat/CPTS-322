@@ -403,8 +403,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectName: Wrench
-  moveSpeed: 10
-  rotationSpeed: 10
   meshCollider: {fileID: 48045103}
 --- !u!64 &48045103
 MeshCollider:
@@ -2097,6 +2095,80 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4346720460017558, guid: bf71b9fe043c69f4db555d5cd34d025f, type: 3}
   m_PrefabInstance: {fileID: 61282729}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &329212665
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 699723449}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.05284079
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.0528408
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.0528408
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.487
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.216
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.109
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.00000006717942
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -1.110223e-16
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 1.110223e-16
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+      propertyPath: m_Name
+      value: Model
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+--- !u!4 &329212666 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 880dc83e578ca3d4c9bd528e5723bf31, type: 3}
+  m_PrefabInstance: {fileID: 329212665}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &336036131 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4125337903200450, guid: 1c7ffde140ac5f044b0cfbaabcb777a5, type: 3}
@@ -3136,8 +3208,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectName: Boombox
-  moveSpeed: 10
-  rotationSpeed: 10
   meshCollider: {fileID: 537857313}
 --- !u!64 &537857313
 MeshCollider:
@@ -3462,6 +3532,75 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dc83453ea53a3194eaeca9588bd59c02, type: 3}
+--- !u!1 &699723447
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 699723449}
+  - component: {fileID: 699723448}
+  - component: {fileID: 699723450}
+  m_Layer: 0
+  m_Name: Boombox
+  m_TagString: Object
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &699723448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 699723447}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f31736300f4704418716ee1fab88a0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  objectName: Boombox
+  meshCollider: {fileID: 699723450}
+--- !u!4 &699723449
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 699723447}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -11.999, y: 2.053, z: 12.626}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 329212666}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &699723450
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 699723447}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 0.68707263, z: 0.31}
+  m_Center: {x: 0, y: 0.111463726, z: 0}
 --- !u!1001 &713417084
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4171,8 +4310,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectName: Knife
-  moveSpeed: 10
-  rotationSpeed: 10
   meshCollider: {fileID: 879751421}
 --- !u!64 &879751421
 MeshCollider:
@@ -4281,8 +4418,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectName: Pipe
-  moveSpeed: 10
-  rotationSpeed: 10
   meshCollider: {fileID: 914036045}
 --- !u!64 &914036045
 MeshCollider:
@@ -5045,8 +5180,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectName: Book
-  moveSpeed: 10
-  rotationSpeed: 10
   meshCollider: {fileID: 1089897883}
 --- !u!1001 &1097482201
 PrefabInstance:
@@ -8334,3 +8467,4 @@ SceneRoots:
   - {fileID: 879751418}
   - {fileID: 914036042}
   - {fileID: 48045100}
+  - {fileID: 699723449}

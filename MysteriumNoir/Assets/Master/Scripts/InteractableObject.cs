@@ -4,9 +4,10 @@ using UnityEngine;
 
 public class InteractableObject : MonoBehaviour
 {
+    private float MOVE_SPEED = 10;
+    private float ROTATION_SPEED = 10;
+
     public string objectName;
-    [SerializeField] private float moveSpeed;
-    [SerializeField] private float rotationSpeed;
     [SerializeField] private Collider meshCollider;
     
     private bool isPickedUp;
@@ -23,8 +24,8 @@ public class InteractableObject : MonoBehaviour
     {
         if(!isPickedUp)
         {
-            transform.position = Vector3.Lerp(transform.position, defaultPosition, Time.deltaTime * moveSpeed);
-            transform.rotation = Quaternion.Lerp(transform.rotation, defaultRotation, Time.deltaTime * rotationSpeed);
+            transform.position = Vector3.Lerp(transform.position, defaultPosition, Time.deltaTime * MOVE_SPEED);
+            transform.rotation = Quaternion.Lerp(transform.rotation, defaultRotation, Time.deltaTime * ROTATION_SPEED);
         }
     }
 
