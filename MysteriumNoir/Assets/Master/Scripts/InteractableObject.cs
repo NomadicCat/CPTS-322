@@ -9,7 +9,7 @@ public class InteractableObject : MonoBehaviour
 
     public string objectName;
     [SerializeField] private Collider meshCollider;
-    
+    [SerializeField] public bool isMurderWeapon;
     private bool isPickedUp;
     private Vector3 defaultPosition;
     private Quaternion defaultRotation;

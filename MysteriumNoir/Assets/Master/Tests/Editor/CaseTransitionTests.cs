@@ -190,6 +190,79 @@ public class CaseTransitionTests
         Assert.That(panel.activeSelf, Is.False);
     }
 
+    [Test]
+    public void RefreshFindsWeaponsAndUpdatesFlagsForEachSelectedWeapon()
+    {
+        GameObject managerObject = CreateObject("Test Manager");
+        GameManager manager = managerObject.AddComponent<GameManager>();
+        Story story = managerObject.AddComponent<Story>();
+        SetField(manager, "<CaseStory>k__BackingField", story);
+        Scene scene = SceneManager.CreateScene("Weapon Test");
+        string[] names = { "Knife", "Boombox", "FireExtinguisher", "Mug", "Wrench", "Lead Pipe" };
+        InteractableObject[] weapons = new InteractableObject[names.Length];
+
+        try
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                GameObject obj = CreateObject("Weapon model " + i);
+                SceneManager.MoveGameObjectToScene(obj, scene);
+                weapons[i] = obj.AddComponent<InteractableObject>();
+                weapons[i].objectName = i == 5 ? "Pipe" : names[i];
+                weapons[i].isMurderWeapon = true;
+            }
+            weapons[5].gameObject.SetActive(false);
+
+            for (int selected = 0; selected < names.Length; selected++)
+            {
+                story.weapon = names[selected];
+                Invoke(manager, "RefreshSceneReferences", scene);
+                GameObject[] found = { manager.Knife, manager.Boombox, manager.FireExtinguisher,
+                    manager.Mug, manager.Wrench, manager.LeadPipe };
+                for (int i = 0; i < names.Length; i++)
+                {
+                    Assert.That(found[i], Is.SameAs(weapons[i].gameObject), names[i]);
+                    Assert.That(weapons[i].isMurderWeapon, Is.EqualTo(i == selected), names[i]);
+                }
+            }
+        }
+        finally
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
+    [Test]
+    public void RefreshFindsNamedObjectWithoutInteractableAndWarns()
+    {
+        GameObject managerObject = CreateObject("Test Manager");
+        GameManager manager = managerObject.AddComponent<GameManager>();
+        Story story = managerObject.AddComponent<Story>();
+        SetField(manager, "<CaseStory>k__BackingField", story);
+        Scene scene = SceneManager.CreateScene("Weapon Setup Test");
+        manager.Investigation = scene.name;
+        story.weapon = "Mug";
+
+        try
+        {
+            GameObject mug = CreateObject("Mug");
+            SceneManager.MoveGameObjectToScene(mug, scene);
+            LogAssert.Expect(LogType.Warning, "GameManager: murder weapon 'Mug' has no InteractableObject component.");
+
+            Invoke(manager, "RefreshSceneReferences", scene);
+
+            Assert.That(manager.Mug, Is.SameAs(mug));
+            story.weapon = "Knife";
+            LogAssert.Expect(LogType.Warning, "GameManager: no scene object was found for murder weapon 'Knife'.");
+            Invoke(manager, "RefreshSceneReferences", scene);
+            Assert.That(manager.Knife, Is.Null);
+        }
+        finally
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void SceneLoadingWaitsForGenerationAndReportsFailureWithoutAdvancing(bool canceled)
