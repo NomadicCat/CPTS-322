@@ -50,6 +50,10 @@ public class Player : MonoBehaviour
     [SerializeField] private TextMeshProUGUI moveCounter;
     [SerializeField] private TextMeshProUGUI message;
 
+    [Header("Audio")]
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip footstepSound;
+
     private int moveCount;
     private bool movementLocked;
     private float wasdMoveTimer;
@@ -73,6 +77,9 @@ public class Player : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        lookX = cameraHolder.transform.localRotation.y;
+        lookY = cameraHolder.transform.localRotation.x;
     }
 
     private void Update()
@@ -154,16 +161,11 @@ public class Player : MonoBehaviour
                             targetNode = movementNode;
                             targetNode.EnterNode();
 
+                            audioSource.PlayOneShot(footstepSound);
+
                             // Complete the final selected move before locking movement.
-                            if (moveCount == 1)
-                                transform.position = targetNode.transform.position;
-                            moveCount--;
-                            moveCounter.text = "Moves Remaining: " + moveCount;
-                            if (moveCount <= 0)
-                            {
-                                FinishInvestigation();
-                                return;
-                            }
+                            if (moveCount == 1) transform.position = targetNode.transform.position;
+                            ReduceMoveCount();
                         }
                     }
                 }
@@ -187,6 +189,7 @@ public class Player : MonoBehaviour
             heldObject.PutDown();
             heldObject = null;
             hasPutDownObject = true;
+            ReduceMoveCount();
         }
 
         // pickup object
@@ -220,6 +223,17 @@ public class Player : MonoBehaviour
 
         #endregion
 
+    }
+
+    private void ReduceMoveCount()
+    {
+        moveCount--;
+        moveCounter.text = "Moves Remaining: " + moveCount;
+        if (moveCount <= 0)
+        {
+            FinishInvestigation();
+            return;
+        }        
     }
 
     private void StopMovement()

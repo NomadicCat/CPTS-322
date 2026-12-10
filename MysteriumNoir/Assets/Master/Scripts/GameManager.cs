@@ -126,7 +126,7 @@ public class GameManager : MonoBehaviour
         Player = GameObject.Find("Player");
         Knife = FindWeaponObject(scene, "Knife");
         Boombox = FindWeaponObject(scene, "Boombox");
-        FireExtinguisher = FindWeaponObject(scene, "FireExtinguisher");
+        FireExtinguisher = FindWeaponObject(scene, "Fire Extinguisher");
         Mug = FindWeaponObject(scene, "Mug");
         Wrench = FindWeaponObject(scene, "Wrench");
         LeadPipe = FindWeaponObject(scene, "Lead Pipe");
@@ -134,7 +134,7 @@ public class GameManager : MonoBehaviour
         string weapon = CaseStory != null ? CaseStory.weapon : null;
         UpdateWeaponFlag(Knife, "Knife", weapon);
         UpdateWeaponFlag(Boombox, "Boombox", weapon);
-        UpdateWeaponFlag(FireExtinguisher, "FireExtinguisher", weapon);
+        UpdateWeaponFlag(FireExtinguisher, "Fire Extinguisher", weapon);
         UpdateWeaponFlag(Mug, "Mug", weapon);
         UpdateWeaponFlag(Wrench, "Wrench", weapon);
         UpdateWeaponFlag(LeadPipe, "Lead Pipe", weapon);
@@ -145,7 +145,7 @@ public class GameManager : MonoBehaviour
             bool supported = true;
             if (WeaponNameMatches(weapon, "Knife")) selected = Knife;
             else if (WeaponNameMatches(weapon, "Boombox")) selected = Boombox;
-            else if (WeaponNameMatches(weapon, "FireExtinguisher")) selected = FireExtinguisher;
+            else if (WeaponNameMatches(weapon, "Fire Extinguisher")) selected = FireExtinguisher;
             else if (WeaponNameMatches(weapon, "Mug")) selected = Mug;
             else if (WeaponNameMatches(weapon, "Wrench")) selected = Wrench;
             else if (WeaponNameMatches(weapon, "Lead Pipe")) selected = LeadPipe;
