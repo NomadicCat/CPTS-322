@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,6 +10,7 @@ using UnityEngine.UI;
 public class GameManager : MonoBehaviour
 {
     #region attributes
+    internal const string MainMenuScene = "menu-main";
     public static GameManager Instance {get; private set;}
     [Header("Scenes")]
     [SerializeField] public string Interogation = "level-conversation";
@@ -28,6 +30,7 @@ public class GameManager : MonoBehaviour
     public Color investigationFadeColor = Color.black;
 
     public Story CaseStory { get; private set; }
+    public bool IsCaseReady => CaseStory != null && CaseStory.GenerationTask?.Status == TaskStatus.RanToCompletion;
     public int DayCycle { get; private set; } = 1;
 
     [Header("Objects")]
@@ -59,7 +62,16 @@ public class GameManager : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        RefreshSceneReferences(SceneManager.GetActiveScene());
+        if (Instance != this)
+            return;
+
+        Scene scene = SceneManager.GetActiveScene();
+        if (!IsCaseReady && (scene.name == Investigation || scene.name == "level-investigation"))
+        {
+            ReturnToMenuForCase(this);
+            return;
+        }
+        RefreshSceneReferences(scene);
     }
 
     private void OnEnable()
@@ -265,8 +277,18 @@ public class GameManager : MonoBehaviour
         CaseStory = GetComponent<Story>();
         if (CaseStory == null)
             CaseStory = gameObject.AddComponent<Story>();
-        if (SceneManager.GetActiveScene().name != "menu-main")
-            CaseStory.ResetCase();
+    }
+
+    internal static void ReturnToMenuForCase(MonoBehaviour context)
+    {
+        if (!Application.CanStreamedLevelBeLoaded(MainMenuScene))
+        {
+            Debug.LogError("GameManager: cannot open the main menu to start a case. Check Build Settings.", context);
+            return;
+        }
+
+        Debug.Log("No prepared case. Select Start from the main menu.", context);
+        SceneManager.LoadScene(MainMenuScene);
     }
 
     public void BindConversation(ConversationManager conversation)
@@ -372,6 +394,11 @@ public class GameManager : MonoBehaviour
     {
         if (loadingScene)
             return;
+        if (!newCase && !IsCaseReady)
+        {
+            Debug.LogError("GameManager: cannot open " + state + " without a prepared case. Start a case from the main menu.", this);
+            return;
+        }
         if (string.IsNullOrWhiteSpace(sceneName))
         {
             Debug.LogError("GameManager: no scene is configured for " + state + ".", this);
@@ -383,38 +410,39 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (newCase)
+        if (!newCase)
         {
-            CaseStory.ResetCase();
-            DayCycle = 1;
+            EnterScene(sceneName, state, nextDay);
+            return;
         }
-        StartCoroutine(LoadPreparedScene(sceneName, state, nextDay));
-    }
 
-    private IEnumerator LoadPreparedScene(string sceneName, GameState state, bool nextDay)
-    {
-        if (CaseStory == null || CaseStory.GenerationTask == null)
+        if (CaseStory == null)
         {
             Debug.LogError("GameManager: the case has not been initialized.", this);
-            yield break;
+            return;
         }
+        StartCoroutine(PrepareCaseAndLoadScene(sceneName, state));
+    }
 
+    private IEnumerator PrepareCaseAndLoadScene(string sceneName, GameState state)
+    {
         loadingScene = true;
         Scene sourceScene = SceneManager.GetActiveScene();
-        System.Threading.Tasks.Task generation = CaseStory.GenerationTask;
-        GameObject loading = null;
-        if (!generation.IsCompleted || generation.IsFaulted || generation.IsCanceled)
+        GameObject loading = CreateTransitionMenu("CaseLoading", "Preparing Case", "Loading story and characters...");
+        if (loading == null)
         {
-            loading = CreateTransitionMenu("CaseLoading", "Preparing Case",
-                "Loading story and characters...");
-            if (loading == null)
-            {
-                loadingScene = false;
-                yield break;
-            }
-            loading.GetComponent<Canvas>().sortingOrder = 600;
+            loadingScene = false;
+            yield break;
         }
-        while (!generation.IsCompleted && SceneManager.GetActiveScene() == sourceScene)
+        loading.GetComponent<Canvas>().sortingOrder = 600;
+
+        // Let the loading screen render before generating the cast and starting AI requests.
+        yield return null;
+        if (SceneManager.GetActiveScene() == sourceScene)
+            CaseStory.ResetCase();
+
+        Task generation = CaseStory.GenerationTask;
+        while (SceneManager.GetActiveScene() == sourceScene && !generation.IsCompleted)
             yield return null;
 
         if (SceneManager.GetActiveScene() != sourceScene)
@@ -453,11 +481,17 @@ public class GameManager : MonoBehaviour
 
         if (loading != null)
             Destroy(loading);
+        DayCycle = 1;
+        EnterScene(sceneName, state, false);
+        loadingScene = false;
+    }
+
+    private void EnterScene(string sceneName, GameState state, bool nextDay)
+    {
         currentState = state;
         if (nextDay)
             DayCycle++;
         SceneManager.LoadScene(sceneName);
-        loadingScene = false;
     }
 
     // Update is called once per frame

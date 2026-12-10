@@ -31,10 +31,14 @@ public class AccusationManager : MonoBehaviour
 
     private void Start()
     {
-        if (GameManager.Instance == null)
-            new GameObject("GameManager").AddComponent<GameManager>();
         gameManager = GameManager.Instance;
-        if (gameManager.CaseStory == null || selectionPanel == null || resultPanel == null ||
+        if (gameManager == null || !gameManager.IsCaseReady)
+        {
+            enabled = false;
+            GameManager.ReturnToMenuForCase(this);
+            return;
+        }
+        if (selectionPanel == null || resultPanel == null ||
             resultText == null || dayLabel == null || suspectButtons == null || suspectNames == null ||
             suspectButtons.Length != gameManager.CaseStory.characters.Count ||
             suspectNames.Length != suspectButtons.Length)

@@ -16,16 +16,6 @@ public class Story : MonoBehaviour
     public Task GenerationTask { get; private set; }
     private int generationVersion;
 
-    //The GameManager starts owned cases; standalone Story components initialize themselves.
-    public void Awake()
-    {
-        GameManager owner = GetComponent<GameManager>();
-        if (owner != null)
-            return;
-
-        ResetCase();
-    }
-
     public void ResetCase()
     {
         generationVersion++;
@@ -161,7 +151,8 @@ public class Story : MonoBehaviour
         foreach(Character character in characters)
         {
             roster += "- " + character.characterName + ", " + character.age + ", " + character.gender +
-                      ", " + character.singleWordPersonality + " " + character.job + "\n";
+                      ", " + character.singleWordPersonality + " " + character.job +
+                      ". Family background: " + character.familyBackground + ".\n";
         }
         return roster;
     }
@@ -170,6 +161,7 @@ public class Story : MonoBehaviour
     {
         return "The murder victim is " + victim.characterName + ", " + victim.age + ", " + victim.gender +
             ", a " + victim.singleWordPersonality + " " + victim.job +
+            ". Family background: " + victim.familyBackground +
             ". The victim is dead and cannot be questioned or selected as a suspect.";
     }
 }

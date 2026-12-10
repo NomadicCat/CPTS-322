@@ -10,7 +10,6 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private RectTransform buttonTemplate;
     [SerializeField] private string interrogationScene;
 
-    private const string MainMenuScene = "menu-main";
     private static PauseMenu instance;
     private static int resumedFrame = -1;
 
@@ -114,7 +113,7 @@ public class PauseMenu : MonoBehaviour
 
     private void Update()
     {
-        if (SceneManager.GetActiveScene().name == MainMenuScene || !Input.GetKeyDown(KeyCode.Escape))
+        if (SceneManager.GetActiveScene().name == GameManager.MainMenuScene || !Input.GetKeyDown(KeyCode.Escape))
             return;
 
         if (!IsPaused)
@@ -181,7 +180,7 @@ public class PauseMenu : MonoBehaviour
 
     private void QuitToMainMenu()
     {
-        if (!Application.CanStreamedLevelBeLoaded(MainMenuScene))
+        if (!Application.CanStreamedLevelBeLoaded(GameManager.MainMenuScene))
         {
             Debug.LogError("Pause menu: main menu scene is not available in Build Settings.", this);
             return;
@@ -190,7 +189,7 @@ public class PauseMenu : MonoBehaviour
         Resume();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        SceneManager.LoadScene(MainMenuScene);
+        SceneManager.LoadScene(GameManager.MainMenuScene);
     }
 
     private void SkipInvestigation()
@@ -201,20 +200,25 @@ public class PauseMenu : MonoBehaviour
             return;
         }
 
+        GameManager manager = GameManager.Instance;
+        if (manager == null || !manager.IsCaseReady)
+        {
+            Debug.LogError("Pause menu: cannot skip investigation without a prepared case.", this);
+            return;
+        }
+
         Resume();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        if (GameManager.Instance == null)
-            new GameObject("GameManager").AddComponent<GameManager>();
-        GameManager.Instance.Interogation = interrogationScene;
-        GameManager.Instance.Interogate();
+        manager.Interogation = interrogationScene;
+        manager.Interogate();
     }
 
     private void OnActiveSceneChanged(Scene previous, Scene next)
     {
         if (IsPaused)
             Resume();
-        if (next.name == MainMenuScene)
+        if (next.name == GameManager.MainMenuScene)
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

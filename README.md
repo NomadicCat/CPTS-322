@@ -6,6 +6,10 @@ At the start of each case, the `Story` component picks one entry from its `Weapo
 
 The default weapon pool includes Knife, Boombox, lead pipe, book, and Wrench. Each case also creates a named victim with an age, gender, personality, and job, separate from the six suspects. The victim is dead, cannot be questioned or accused, and is included in the case and suspects' generated relationships and backstories.
 
+The six suspects and the victim each get a unique name. Given names are chosen to fit the character's gender, and both parts of the name draw from their fictional family's naming tradition. Names are chosen locally before the story is generated.
+
+After you select Start, the main menu shows **Preparing Case** while the game generates the story, clues, and character backstories. The investigation opens only when the case is ready. If preparation fails, press Enter to return and try again. Entering Play mode from a gameplay scene without a case opens the main menu so you can start a case there.
+
 Case and character generation use the OpenAI API. Place an `api-key.json` file containing `{"apiKey":"YOUR_KEY"}` in the `MysteriumNoir` project folder. In the Unity Editor, the repository root is also supported. Both locations are ignored by Git. For a standalone build, put the file beside the executable. Restart Play mode or the game after changing the key. A valid key, network connection, and available API quota are required.
 
 ### GitHub Actions WebGL builds
@@ -32,7 +36,7 @@ When moves run out, movement locks and the out-of-moves screen appears. Press En
 
 ## Interrogation and accusation
 
-The generated case and suspects persist between scenes. Starting investigation or interrogation waits on a Preparing Case screen until the story, suspects' knowledge, and backstories have finished generating, so the case is ready before investigation clues are initialized. If generation fails, the loading screen reports the error; press Enter to return without changing scenes. Interrogation provides 20 questions per interrogation. Previous conversations remain visible and are remembered by the suspects.
+The generated case and suspects persist between scenes. Skip Investigation opens interrogation with the same case, without preparing it again. Interrogation provides 20 questions per interrogation. Previous conversations remain visible and are remembered by the suspects.
 
 After winning, losing, or quitting to the main menu, selecting Play starts a fresh case with new suspects and a new victim, clears previous testimony and conversations, and resets the day to 1. Passing an accusation continues the current case instead.
 

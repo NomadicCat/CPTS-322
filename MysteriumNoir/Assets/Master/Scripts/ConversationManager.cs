@@ -40,25 +40,28 @@ public class ConversationManager : MonoBehaviour
     #region Start & Update
     private void Start()
     {
-        if (GameManager.Instance == null)
+        GameManager manager = GameManager.Instance;
+        if (manager == null || !manager.IsCaseReady)
         {
-            new GameObject("GameManager").AddComponent<GameManager>();
+            GameManager.ReturnToMenuForCase(this);
+            return;
         }
-        GameManager.Instance.BindConversation(this);
+
+        if (selectionMenu == null || conversationMenu == null || statusLabel == null)
+        {
+            Debug.LogError("ConversationManager: configure the interrogation menus and status label.", this);
+            return;
+        }
+
+        manager.BindConversation(this);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         CreateAccusationButton();
-
-        selectionMenu.SetActive(true);
-        conversationMenu.SetActive(false);
-        SetCharacterButtonsInteractable(false);
-        if (story == null || story.GenerationTask == null || statusLabel == null)
-        {
-            Debug.LogError("ConversationManager: the case or status label is not configured.", this);
-            return;
-        }
-        statusLabel.text = "PREPARING CASE...";
-        StartCoroutine(WaitForCase());
+        storyReady = true;
+        statusLabel.text = "SELECT A CHARACTER";
+        SetCharacterButtonsInteractable(true);
+        CreateCharacterNames();
+        OpenCharacterSelectionMenu();
     }
 
     private void CreateAccusationButton()
@@ -97,44 +100,6 @@ public class ConversationManager : MonoBehaviour
         story = caseStory;
     }
 
-    private IEnumerator WaitForCase()
-    {
-        Task generation = story.GenerationTask;
-        while (!generation.IsCompleted)
-            yield return null;
-
-        if (generation.IsFaulted)
-        {
-            Debug.LogException(generation.Exception, this);
-            statusLabel.text = "CASE GENERATION FAILED";
-            TextMeshProUGUI error = Instantiate(statusLabel, selectionMenu.transform);
-            error.name = "Case Generation Error";
-            error.text = generation.Exception.GetBaseException().Message;
-            error.fontSize = 24;
-            error.enableAutoSizing = true;
-            error.fontSizeMin = 16;
-            error.fontSizeMax = 24;
-            error.enableWordWrapping = true;
-            error.raycastTarget = false;
-            error.rectTransform.anchorMin = error.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            error.rectTransform.anchoredPosition = new Vector2(0, 265);
-            error.rectTransform.sizeDelta = new Vector2(1200, 70);
-            yield break;
-        }
-        if (generation.IsCanceled)
-        {
-            Debug.LogError("ConversationManager: case generation was canceled.", this);
-            statusLabel.text = "CASE GENERATION FAILED";
-            yield break;
-        }
-
-        storyReady = true;
-        statusLabel.text = "SELECT A CHARACTER";
-        SetCharacterButtonsInteractable(true);
-        CreateCharacterNames();
-        OpenCharacterSelectionMenu();
-    }
-
     private void SetCharacterButtonsInteractable(bool interactable)
     {
         foreach (CharacterJumble portrait in selectionPortraits)
@@ -170,7 +135,7 @@ public class ConversationManager : MonoBehaviour
 
     private void Update()
     {
-        if (PauseMenu.InputBlocked)
+        if (!storyReady || PauseMenu.InputBlocked)
             return;
 
         if(Input.GetKeyDown(KeyCode.Return) && 
