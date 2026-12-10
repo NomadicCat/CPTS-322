@@ -6455,7 +6455,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: PLACEHOLDER - Choose a suspect or pass to the next day
+  m_text: Choose a suspect or pass to the next day
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ee0e40e84c29c35449e650decf2a6475, type: 2}
   m_sharedMaterial: {fileID: 701220199515484822, guid: ee0e40e84c29c35449e650decf2a6475, type: 2}
