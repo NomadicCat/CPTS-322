@@ -233,7 +233,7 @@ public class GameManager : MonoBehaviour
 
         Knife = Find("Knife");
         Boombox = Find("Boombox");
-        FireExtinguisher = Find("FireExtinguisher");
+        FireExtinguisher = Find("Fire Extinguisher");
         Mug = Find("Mug");
         Wrench = Find("Wrench");
         LeadPipe = Find("Lead Pipe");
