@@ -1686,7 +1686,7 @@ MonoBehaviour:
   bobSmoothing: 5
   moveSpeed: 2
   moveAcceleration: 10
-  startingMoveCount: 20
+  startingMoveCount: 10
   teleportSpeed: 2
   objectRotationSpeed: 10
   objectMoveSpeed: 10
