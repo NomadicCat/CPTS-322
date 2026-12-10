@@ -8,7 +8,7 @@ public class InteractableObject : MonoBehaviour
     [SerializeField] private float moveSpeed;
     [SerializeField] private float rotationSpeed;
     [SerializeField] private Collider meshCollider;
-    
+    [SerializeField] public bool isMurderWeapon;
     private bool isPickedUp;
     private Vector3 defaultPosition;
     private Quaternion defaultRotation;
