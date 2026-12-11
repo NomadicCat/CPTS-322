@@ -5,8 +5,8 @@ workers_dev = true
 
 [vars]
 # Set the exact Origin of the hosted game's iframe, not the itch.io listing page.
-ALLOWED_ORIGINS = "https://replace-with-your-game-frame-origin.invalid"
-ENABLED = "false"
+ALLOWED_ORIGINS = "https://geckodude07.itch.io/mysterium-noir"
+ENABLED = "true"
 
 [[durable_objects.bindings]]
 name = "AI_QUOTA"
